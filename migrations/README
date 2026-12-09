@@ -1,0 +1,3 @@
+Alembic migration scripts are stored in this directory.
+
+No domain migration is included yet. Add model metadata imports to env.py as modules are implemented, then generate and review migrations before applying them to any persistent database.
