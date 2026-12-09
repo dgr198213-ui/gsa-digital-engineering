@@ -1,9 +1,13 @@
 from fastapi import FastAPI
 
+from gsa.core.config import get_settings
+
+settings = get_settings()
+
 app = FastAPI(
-    title="GSA Digital Engineering API",
+    title=settings.app_name,
     version="0.1.0",
-    description="API inicial de la plataforma de ingeniería GSA.",
+    description="API inicial de la plataforma GSA Digital Engineering.",
 )
 
 
