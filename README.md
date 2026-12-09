@@ -16,6 +16,10 @@ Plataforma modular para ingeniería, gestión documental, gemelo digital e inspe
 ## Arquitectura
 Monolito modular con API FastAPI, PostgreSQL/PostGIS, almacenamiento local y trabajadores para procesos CAD/documentales. Ver [arquitectura](docs/architecture.md), [modelo de datos](docs/data-model.md), [seguridad y operación](docs/security-operations.md) y [roadmap](docs/roadmap.md).
 
+## Demo navegable 0.1
+
+La interfaz de demostración está en [`demo/index.html`](demo/index.html). Puede abrirse directamente en un navegador o servirse localmente con `python -m http.server 8080` desde la raíz y visitando `http://localhost:8080/demo/`. Incluye únicamente datos ficticios; consulta [`demo/README.md`](demo/README.md) para conocer su alcance y limitaciones.
+
 ## Requisitos
 - Python 3.12+
 - Docker Desktop / Docker Engine con Docker Compose
