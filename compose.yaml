@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: gsa-postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: gsa
+      POSTGRES_USER: gsa
+      POSTGRES_PASSWORD: gsa_local_only_change_me
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - gsa_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gsa -d gsa"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  gsa_postgres_data:
