@@ -1,0 +1,45 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GSA 3D</title>
+<style>body{margin:0;overflow:hidden;background:#14181f;color:#e8ecf1;font:14px system-ui}canvas{display:block;touch-action:none}p{position:fixed;left:12px;top:0}a{color:#8ab4ff}</style>
+<p><a href="index.html">← Plano 2D</a> · <span id="m">Arrastra: girar · rueda o pellizco: zoom · alturas orientativas (1,5 m por nivel)</span></p>
+<script src="js/three.min.js"></script>
+<script>
+'use strict';
+const msg=t=>document.getElementById('m').textContent=t;
+let objs=[];try{objs=JSON.parse(localStorage.getItem('warehouse-cad:autosave')).objects||[]}catch(_){}
+if(!objs.length)msg('No hay plano. Abre el editor 2D y pulsa «Ver 3D».');
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(50,1,.1,30000),ren=new THREE.WebGLRenderer({antialias:true});
+document.body.appendChild(ren.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x334455,2.5));
+const world=new THREE.Group();scene.add(world);
+const mats={};
+function box(parent,w,h,d,x,y,z,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mats[color]||(mats[color]=new THREE.MeshLambertMaterial({color})));m.position.set(x,y,z);parent.add(m);return m}
+for(const o of objs){
+ if(o.type==='wall'){const a=o.x1/1000,b=o.y1/1000,c=o.x2/1000,d=o.y2/1000;
+  box(world,Math.hypot(c-a,d-b),1,(o.t||200)/1000,(a+c)/2,.5,(b+d)/2,0x9aa4b2).rotation.y=-Math.atan2(d-b,c-a);}
+ else if(o.type==='column')box(world,o.size/1000,8,o.size/1000,o.x/1000,4,o.y/1000,0x6b7280);
+ else if(o.type==='rack'){
+  const g=new THREE.Group();g.position.set(o.x/1000,0,o.y/1000);g.rotation.y=-o.rot*Math.PI/180;world.add(g);
+  const bw=o.bayW/1000,L=o.bays*bw,dp=o.depth/1000,H=o.levels*1.5;
+  const rows=o.kind!=='drivein'&&o.rows===2?[-1,1].map(s=>s*(dp+o.flue/1000)/2):[0];
+  for(const z of rows){
+   for(let i=0;i<=o.bays;i++)for(const s of [-1,1])box(g,.1,H,.1,-L/2+i*bw,H/2,z+s*dp/2,0x2f6fdd);
+   for(let l=1;l<=o.levels;l++)for(const s of [-1,1])box(g,L,.1,.06,0,l*1.5-.05,z+s*dp/2,0xf59e0b);
+  }
+ }
+}
+const bb=new THREE.Box3().setFromObject(world),c=new THREE.Vector3(),sz=new THREE.Vector3(10,0,10);
+if(!bb.isEmpty()){bb.getCenter(c);bb.getSize(sz)}c.y=0;
+const floor=box(scene,sz.x+4,.1,sz.z+4,c.x,-.06,c.z,0x252c37);
+let th=.6,ph=.8,r=Math.max(sz.x,sz.z)*1.1/Math.min(1,innerWidth/innerHeight*1.2)+5;
+function draw(){cam.position.set(c.x+r*Math.cos(ph)*Math.sin(th),r*Math.sin(ph),c.z+r*Math.cos(ph)*Math.cos(th));cam.lookAt(c);ren.render(scene,cam)}
+function size(){ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();draw()}
+const pts=new Map(),el=ren.domElement;let gap=0;
+const zoom=f=>{r=Math.min(20000,Math.max(3,r*f))};
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);gap=0};
+el.onpointerup=el.onpointercancel=e=>{pts.delete(e.pointerId);gap=0};
+el.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;pts.set(e.pointerId,e);
+ if(pts.size===1){th-=(e.clientX-p.clientX)*.006;ph=Math.min(1.5,Math.max(.1,ph+(e.clientY-p.clientY)*.006))}
+ else{const [a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(gap&&d)zoom(gap/d);gap=d}draw()};
+el.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9);draw()},{passive:false});
+addEventListener('resize',size);size();
+</script>

@@ -1311,6 +1311,10 @@
       if (s) loaded = W.sanitizeProject(JSON.parse(s));
     } catch (_) { loaded = null; }
     state.project = loaded || demoProject();
+    document.getElementById('btn3d').addEventListener('click', () => {
+      try { localStorage.setItem(AUTOSAVE_KEY, W.serialize(state.project)); location.href = '3d.html'; }
+      catch (_) { alert('El navegador no permite guardar el plano para la vista 3D.'); }
+    });
     syncTopbar();
     setTool('select');
     resize();
