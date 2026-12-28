@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>GSA CAD · <a href="../">Volver</a></title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>GSA CAD · <a href="../">Volver</a></div>
+    <input id="projName" class="proj-name" type="text" maxlength="80" aria-label="Nombre del proyecto" spellcheck="false">
+    <div class="group">
+      <button id="btnNew" title="New project">Nuevo</button>
+      <button id="btnOpen" title="Open project (Ctrl+O)">Abrir</button>
+      <button id="btnSave" title="Save project as JSON (Ctrl+S)">Guardar</button>
+      <div class="menu-wrap">
+        <button id="btnExport" aria-haspopup="true" aria-expanded="false" title="Export drawing">Exportar ▾</button>
+        <div id="exportMenu" class="menu" role="menu" hidden>
+          <button role="menuitem" data-export="dxf">DXF (AutoCAD R12)</button>
+          <button role="menuitem" data-export="pdf">Plano PDF…</button>
+          <button role="menuitem" data-export="svg">Vector SVG</button>
+          <button role="menuitem" data-export="png">Imagen PNG</button>
+        </div>
+      </div>
+    </div>
+    <div class="group">
+      <button id="btnUndo" title="Undo (Ctrl+Z)">Deshacer</button>
+      <button id="btnRedo" title="Redo (Ctrl+Shift+Z)">Rehacer</button>
+    </div>
+    <div class="group">
+      <label class="inline">Unidades
+        <select id="selUnits"><option value="metric">Métrico (m)</option><option value="imperial">Imperial (pies)</option></select>
+      </label>
+      <label class="inline">Snap <select id="selSnap"></select></label>
+      <button id="btnGrid" class="toggle on" title="Show grid (G)">Rejilla</button>
+      <button id="btnOrtho" class="toggle on" title="Ortho mode (F8). Hold Shift to invert.">Orto</button>
+      <button id="btnFit" title="Zoom to fit (Home)">Encajar</button>
+      <button id="btnHelp" title="Keyboard shortcuts (?)">?</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <nav id="tools" class="toolbar" aria-label="Drawing tools"></nav>
+    <div id="canvasWrap" class="canvas-wrap">
+      <canvas id="cv" tabindex="0" aria-label="Warehouse drawing"></canvas>
+    </div>
+    <aside class="panel">
+      <section>
+        <h2 id="propsTitle">Propiedades</h2>
+        <div id="props"></div>
+      </section>
+      <section>
+        <h2>Capas</h2>
+        <div id="layers" class="layers"></div>
+      </section>
+      <section>
+        <h2>Resumen</h2>
+        <div id="stats" class="stats"></div>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="status">
+    <span id="stCoords">X 0.00 m  Y 0.00 m</span>
+    <span id="stHint" class="hint"></span>
+    <span id="stZoom"></span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <input id="fileOpen" type="file" accept=".json,application/json" hidden>
+
+  <dialog id="dlgNew">
+    <form method="dialog" class="dlg">
+      <h3>Nuevo almacén</h3>
+      <label>Nombre del proyecto <input name="name" type="text" maxlength="80" value="New warehouse"></label>
+      <label>Unidades
+        <select name="units"><option value="metric">Métrico (m)</option><option value="imperial">Imperial (pies)</option></select>
+      </label>
+      <label class="check"><input name="shell" type="checkbox" checked>Crear nave</label>
+      <div class="row2">
+        <label>Ancho <span class="u"></span><input name="width" type="number" step="any" min="1" value="72"></label>
+        <label>Longitud <span class="u"></span><input name="length" type="number" step="any" min="1" value="48"></label>
+      </div>
+      <div class="row2">
+        <label>Espesor de muro <span class="u"></span><input name="thick" type="number" step="any" min="0.05" value="0.2"></label>
+        <label>Muelles (fachada) <input name="docks" type="number" step="1" min="0" max="60" value="6"></label>
+      </div>
+      <p class="note">Se sustituirá el dibujo actual. Puedes deshacerlo.</p>
+      <menu><button value="ok" class="primary">Crear</button><button value="cancel" formnovalidate>Cancelar</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="dlgLayout">
+    <form method="dialog" class="dlg wide">
+      <h3>Autodistribución</h3>
+      <div id="layoutFields" class="grid2"></div>
+      <p id="layoutSummary" class="summary"></p>
+      <menu><button value="ok" class="primary">Colocar estanterías</button><button value="cancel" formnovalidate>Cancelar</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="dlgPdf">
+    <form method="dialog" class="dlg">
+      <h3>Plano PDF</h3>
+      <div class="row2">
+        <label>Hoja <select name="sheet"></select></label>
+        <label>Escala <select name="scale"></select></label>
+      </div>
+      <label>Título <input name="title" type="text" maxlength="80"></label>
+      <label>Subtítulo <input name="subtitle" type="text" maxlength="100" value="Warehouse layout plan"></label>
+      <div class="row2">
+        <label>Dibujado por <input name="drawnBy" type="text" maxlength="30"></label>
+        <label>Revisión <input name="revision" type="text" maxlength="8" value="A"></label>
+      </div>
+      <label>Fecha <input name="date" type="text" maxlength="20"></label>
+      <menu><button value="ok" class="primary">Exportar PDF</button><button value="cancel" formnovalidate>Cancelar</button></menu>
+    </form>
+  </dialog>
+
+  <dialog id="dlgHelp">
+    <form method="dialog" class="dlg wide">
+      <h3>Atajos de teclado</h3>
+      <div class="help-grid">
+        <div><h4>Herramientas</h4>
+          <dl>
+            <dt>V</dt><dd>Seleccionar</dd><dt>H</dt><dd>Mover vista</dd><dt>W</dt><dd>Muro</dd><dt>B</dt><dd>Recinto (4 muros)</dd>
+            <dt>C</dt><dd>Pilar</dd><dt>D</dt><dd>Puerta</dd><dt>O</dt><dd>Puerta seccional</dd><dt>K</dt><dd>Puerta de muelle</dd>
+            <dt>S</dt><dd>Estantería</dd><dt>L</dt><dd>Autodistribución</dd><dt>Z</dt><dd>Zona</dd><dt>F</dt><dd>Flecha de flujo</dd>
+            <dt>M</dt><dd>Cota</dd><dt>T</dt><dd>Texto</dd><dt>E</dt><dd>Medir</dd>
+          </dl>
+        </div>
+        <div><h4>Edición</h4>
+          <dl>
+            <dt>Ctrl+Z / Ctrl+Shift+Z</dt><dd>Deshacer / rehacer</dd><dt>Ctrl+D</dt><dd>Duplicar</dd><dt>Ctrl+A</dt><dd>Seleccionar todo</dd>
+            <dt>Del</dt><dd>Borrar selección</dd><dt>R</dt><dd>Rotate 90° (flip door while placing)</dd>
+            <dt>Flechas</dt><dd>Desplazar (Shift ×10)</dd><dt>Esc / clic derecho</dt><dd>Cancelar / terminar cadena</dd>
+            <dt>Enter</dt><dd>Terminar muro</dd><dt>Shift</dt><dd>Invertir orto al dibujar</dd>
+            <dt>Espacio + arrastrar</dt><dd>Mover vista</dd><dt>Rueda</dt><dd>Zoom</dd><dt>Home</dt><dd>Ver todo</dd>
+            <dt>G / F8</dt><dd>Rejilla / orto</dd><dt>Ctrl+S / Ctrl+O</dt><dd>Guardar / abrir</dd>
+          </dl>
+        </div>
+      </div>
+      <menu><button value="ok" class="primary">Cerrar</button></menu>
+    </form>
+  </dialog>
+
+  <script src="js/core.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
