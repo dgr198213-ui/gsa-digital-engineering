@@ -17,7 +17,7 @@
       <button id="btnOpen" title="Open project (Ctrl+O)">Abrir</button>
       <button id="btnSave" title="Save project as JSON (Ctrl+S)">Guardar</button>
       <div class="menu-wrap">
-        <button type="button" id="btnPdf">PDF de fondo</button><input type="file" id="pdfFile" accept=".pdf" hidden><button type="button" id="btnDxf">Importar DXF</button><input type="file" id="dxfFile" accept=".dxf" hidden><button type="button" id="btn3d">Ver 3D</button><button id="btnExport" aria-haspopup="true" aria-expanded="false" title="Export drawing">Exportar ▾</button>
+        <button type="button" id="btnPdf">PDF de fondo</button><input type="file" id="pdfFile" accept=".pdf" hidden><button type="button" id="btnDxf">Importar DXF</button><input type="file" id="dxfFile" accept=".dxf" hidden><button type="button" id="btnPiezas">Piezas CSV</button><button type="button" id="btn3d">Ver 3D</button><button id="btnExport" aria-haspopup="true" aria-expanded="false" title="Export drawing">Exportar ▾</button>
         <div id="exportMenu" class="menu" role="menu" hidden>
           <button role="menuitem" data-export="dxf">DXF (AutoCAD R12)</button>
           <button role="menuitem" data-export="pdf">Plano PDF…</button>
@@ -152,6 +152,7 @@
   <script src="js/render.js"></script>
   <script src="js/app.js"></script>
   <script src="js/dxf.js" defer></script>
+  <script src="js/piezas.js" defer></script>
   <script src="js/pdf.min.js" defer></script>
   <script src="js/fondo.js" defer></script>
 </body>
