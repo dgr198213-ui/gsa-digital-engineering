@@ -15,15 +15,16 @@ const mats={};
 function box(parent,w,h,d,x,y,z,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mats[color]||(mats[color]=new THREE.MeshLambertMaterial({color})));m.position.set(x,y,z);parent.add(m);return m}
 for(const o of objs){
  if(o.type==='wall'){const a=o.x1/1000,b=o.y1/1000,c=o.x2/1000,d=o.y2/1000;
-  box(world,Math.hypot(c-a,d-b),1,(o.t||200)/1000,(a+c)/2,.5,(b+d)/2,0x9aa4b2).rotation.y=-Math.atan2(d-b,c-a);}
+  box(world,Math.hypot(c-a,d-b),1,(o.thick||200)/1000,(a+c)/2,.5,(b+d)/2,0x9aa4b2).rotation.y=-Math.atan2(d-b,c-a);}
  else if(o.type==='column')box(world,o.size/1000,8,o.size/1000,o.x/1000,4,o.y/1000,0x6b7280);
  else if(o.type==='rack'){
-  const g=new THREE.Group();g.position.set(o.x/1000,0,o.y/1000);g.rotation.y=-o.rot*Math.PI/180;world.add(g);
+  const col={revisar:0xfacc15,fuera:0xef4444}[o.estado];
+  const g=new THREE.Group();g.userData.ficha=[o.codigo||o.name,{revisar:'En revisión',fuera:'Fuera de servicio'}[o.estado]||'Operativa',o.incidencias].filter(Boolean).join(' · ');g.position.set(o.x/1000,0,o.y/1000);g.rotation.y=-o.rot*Math.PI/180;world.add(g);
   const bw=o.bayW/1000,L=o.bays*bw,dp=o.depth/1000,lh=(o.levelH||1500)/1000,cotas=String(o.cotas||"").split(/[^0-9]+/).map(Number).filter(n=>n>0).map(n=>n/1000),ys=cotas.length?cotas:Array.from({length:o.levels},(_,i)=>(i+1)*lh),H=o.montante>0?o.montante/1000:cotas.length?Math.max(...ys)+.7:o.levels*lh;
   const rows=o.kind!=='drivein'&&o.rows===2?[-1,1].map(s=>s*(dp+o.flue/1000)/2):[0];
   for(const z of rows){
-   for(let i=0;i<=o.bays;i++)for(const s of [-1,1])box(g,.1,H,.1,-L/2+i*bw,H/2,z+s*dp/2,0x2f6fdd);
-   for(const y of ys)for(const s of [-1,1])box(g,L,.1,.06,0,y-.05,z+s*dp/2,0xf59e0b);
+   for(let i=0;i<=o.bays;i++)for(const s of [-1,1])box(g,.1,H,.1,-L/2+i*bw,H/2,z+s*dp/2,col||0x2f6fdd);
+   for(const y of ys)for(const s of [-1,1])box(g,L,.1,.06,0,y-.05,z+s*dp/2,col||0xf59e0b);
   }
  }
 }
@@ -36,6 +37,13 @@ function size(){ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(inne
 const pts=new Map(),el=ren.domElement;let gap=0;
 const zoom=f=>{r=Math.min(20000,Math.max(3,r*f))};
 el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);gap=0};
+let down=null;
+el.addEventListener('pointerdown',e=>{down=pts.size===1?[e.clientX,e.clientY]:null});
+el.addEventListener('pointerup',e=>{if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+ const ray=new THREE.Raycaster();ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
+ const racks=world.children.filter(g=>g.userData.ficha);let best=null,d=Infinity;
+ for(const g of racks){const hit=ray.ray.intersectBox(new THREE.Box3().setFromObject(g),new THREE.Vector3());if(hit&&hit.distanceTo(cam.position)<d){d=hit.distanceTo(cam.position);best=g}}
+ if(best)msg(best.userData.ficha)});
 el.onpointerup=el.onpointercancel=e=>{pts.delete(e.pointerId);gap=0};
 el.onpointermove=e=>{const p=pts.get(e.pointerId);if(!p)return;pts.set(e.pointerId,e);
  if(pts.size===1){th-=(e.clientX-p.clientX)*.006;ph=Math.min(1.5,Math.max(.1,ph+(e.clientY-p.clientY)*.006))}

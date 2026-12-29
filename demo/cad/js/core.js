@@ -76,6 +76,8 @@
       L('levelH', 'Altura por nivel', 1500, 300, 6000, true),
       S('cotas', 'Cotas de largueros (mm)', '', 200, true),
       L('montante', 'Altura de montante (0 = automática)', 0, 0, 40000, true),
+      S('codigo', 'Código de activo', '', 40), E('estado', 'Estado', { ok: { label: 'Operativa' }, revisar: { label: 'En revisión' }, fuera: { label: 'Fuera de servicio' } }, 'ok'),
+      S('incidencias', 'Incidencias', '', 500),
       I('perBay', 'Palés por módulo', 2, 1, 20, true),
       L('palletD', 'Pallet depth', 1200, 300, 5000, true)],
     zone: [C('x', 'Centre X'), C('y', 'Centre Y'), L('w', 'Width', 10000, 100, 2e6),
