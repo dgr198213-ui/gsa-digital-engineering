@@ -710,6 +710,8 @@
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, cssW, cssH);
     if (state.gridOn) drawGrid();
+    const u = window.underlay;
+    if (u) { ctx.globalAlpha = 0.55; ctx.drawImage(u.img, state.view.ox, state.view.oy, u.w * state.view.s, u.h * state.view.s); ctx.globalAlpha = 1; }
 
     const [vx0, vy0] = toWorld(0, 0), [vx1, vy1] = toWorld(cssW, cssH);
     const hidden = hiddenLayers();
