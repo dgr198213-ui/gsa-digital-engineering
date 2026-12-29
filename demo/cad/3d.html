@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GSA 3D</title>
 <style>body{margin:0;overflow:hidden;background:#14181f;color:#e8ecf1;font:14px system-ui}canvas{display:block;touch-action:none}p{position:fixed;left:12px;top:0}a{color:#8ab4ff}</style>
-<p><a href="index.html">← Plano 2D</a> · <span id="m">Arrastra: girar · rueda o pellizco: zoom · alturas orientativas (1,5 m por nivel)</span></p>
+<p><a href="index.html">← Plano 2D</a> · <span id="m">Arrastra: girar · rueda o pellizco: zoom · altura según «Altura por nivel»</span></p>
 <script src="js/three.min.js"></script>
 <script>
 'use strict';
@@ -19,11 +19,11 @@ for(const o of objs){
  else if(o.type==='column')box(world,o.size/1000,8,o.size/1000,o.x/1000,4,o.y/1000,0x6b7280);
  else if(o.type==='rack'){
   const g=new THREE.Group();g.position.set(o.x/1000,0,o.y/1000);g.rotation.y=-o.rot*Math.PI/180;world.add(g);
-  const bw=o.bayW/1000,L=o.bays*bw,dp=o.depth/1000,H=o.levels*1.5;
+  const bw=o.bayW/1000,L=o.bays*bw,dp=o.depth/1000,lh=(o.levelH||1500)/1000,H=o.levels*lh;
   const rows=o.kind!=='drivein'&&o.rows===2?[-1,1].map(s=>s*(dp+o.flue/1000)/2):[0];
   for(const z of rows){
    for(let i=0;i<=o.bays;i++)for(const s of [-1,1])box(g,.1,H,.1,-L/2+i*bw,H/2,z+s*dp/2,0x2f6fdd);
-   for(let l=1;l<=o.levels;l++)for(const s of [-1,1])box(g,L,.1,.06,0,l*1.5-.05,z+s*dp/2,0xf59e0b);
+   for(let l=1;l<=o.levels;l++)for(const s of [-1,1])box(g,L,.1,.06,0,l*lh-.05,z+s*dp/2,0xf59e0b);
   }
  }
 }
