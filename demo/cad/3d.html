@@ -19,19 +19,19 @@ for(const o of objs){
  else if(o.type==='column')box(world,o.size/1000,8,o.size/1000,o.x/1000,4,o.y/1000,0x6b7280);
  else if(o.type==='rack'){
   const g=new THREE.Group();g.position.set(o.x/1000,0,o.y/1000);g.rotation.y=-o.rot*Math.PI/180;world.add(g);
-  const bw=o.bayW/1000,L=o.bays*bw,dp=o.depth/1000,lh=(o.levelH||1500)/1000,H=o.levels*lh;
+  const bw=o.bayW/1000,L=o.bays*bw,dp=o.depth/1000,lh=(o.levelH||1500)/1000,cotas=String(o.cotas||"").split(/[^0-9]+/).map(Number).filter(n=>n>0).map(n=>n/1000),ys=cotas.length?cotas:Array.from({length:o.levels},(_,i)=>(i+1)*lh),H=cotas.length?Math.max(...ys)+.7:o.levels*lh;
   const rows=o.kind!=='drivein'&&o.rows===2?[-1,1].map(s=>s*(dp+o.flue/1000)/2):[0];
   for(const z of rows){
    for(let i=0;i<=o.bays;i++)for(const s of [-1,1])box(g,.1,H,.1,-L/2+i*bw,H/2,z+s*dp/2,0x2f6fdd);
-   for(let l=1;l<=o.levels;l++)for(const s of [-1,1])box(g,L,.1,.06,0,l*lh-.05,z+s*dp/2,0xf59e0b);
+   for(const y of ys)for(const s of [-1,1])box(g,L,.1,.06,0,y-.05,z+s*dp/2,0xf59e0b);
   }
  }
 }
 const bb=new THREE.Box3().setFromObject(world),c=new THREE.Vector3(),sz=new THREE.Vector3(10,0,10);
-if(!bb.isEmpty()){bb.getCenter(c);bb.getSize(sz)}c.y=0;
+if(!bb.isEmpty()){bb.getCenter(c);bb.getSize(sz)}c.y=sz.y/2||0;
 const floor=box(scene,sz.x+4,.1,sz.z+4,c.x,-.06,c.z,0x252c37);
-let th=.6,ph=.8,r=Math.max(sz.x,sz.z)*1.1/Math.min(1,innerWidth/innerHeight*1.2)+5;
-function draw(){cam.position.set(c.x+r*Math.cos(ph)*Math.sin(th),r*Math.sin(ph),c.z+r*Math.cos(ph)*Math.cos(th));cam.lookAt(c);ren.render(scene,cam)}
+let th=.6,ph=.8,r=Math.max(sz.x,sz.z,(sz.y||0)*1.3)*1.1/Math.min(1,innerWidth/innerHeight*1.2)+5;
+function draw(){cam.position.set(c.x+r*Math.cos(ph)*Math.sin(th),c.y+r*Math.sin(ph),c.z+r*Math.cos(ph)*Math.cos(th));cam.lookAt(c);ren.render(scene,cam)}
 function size(){ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();draw()}
 const pts=new Map(),el=ren.domElement;let gap=0;
 const zoom=f=>{r=Math.min(20000,Math.max(3,r*f))};

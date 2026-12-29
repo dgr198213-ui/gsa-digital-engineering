@@ -1311,6 +1311,7 @@
       if (s) loaded = W.sanitizeProject(JSON.parse(s));
     } catch (_) { loaded = null; }
     state.project = loaded || demoProject();
+    window.dxfImport = (p) => { try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(p)); window.addEventListener('beforeunload', () => localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(p))); location.reload(); } catch (_) { alert('El navegador no permite guardar el plano.'); } };
     document.getElementById('btn3d').addEventListener('click', () => {
       try { localStorage.setItem(AUTOSAVE_KEY, W.serialize(state.project)); location.href = '3d.html'; }
       catch (_) { alert('El navegador no permite guardar el plano para la vista 3D.'); }
