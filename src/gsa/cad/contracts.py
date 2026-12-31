@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class CadEntity(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     id: str = Field(min_length=1, max_length=128)
     layer: str = Field(default="0", min_length=1, max_length=255)
     kind: Literal["line", "circle", "polyline"]
@@ -15,7 +15,7 @@ class CadEntity(BaseModel):
 
 
 class CadExportRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     name: str = Field(default="GSA CAD drawing", min_length=1, max_length=255)
     units: Literal["mm"] = "mm"
     entities: list[CadEntity] = Field(default_factory=list, max_length=50000)
