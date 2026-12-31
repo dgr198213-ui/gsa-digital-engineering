@@ -1,0 +1,29 @@
+name: Web CAD CI
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/web-ci.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["web/**", ".github/workflows/web-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm --prefix web install --no-audit --no-fund
+      - name: Typecheck
+        run: npm --prefix web run typecheck
+      - name: Unit tests
+        run: npm --prefix web run test
+      - name: Production build
+        run: npm --prefix web run build
