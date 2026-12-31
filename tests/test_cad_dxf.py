@@ -1,4 +1,5 @@
 import base64
+import io
 
 import ezdxf
 from fastapi.testclient import TestClient
@@ -14,12 +15,12 @@ def test_export_dxf_declares_millimetres_and_preserves_geometry() -> None:
     request = CadExportRequest(
         entities=[
             CadEntity(id="beam-1", layer="RACK_BEAMS", kind="line", points=[(0, 0), (2700, 0)]),
-            CadEntity(id="upright-1", layer="RACK_FRAMES", kind="polyline", points=[(0, 0), (0, 6000), (100, 6000)], closed=False),
+            CadEntity(id="upright-1", layer="RACK_FRAMES", kind="polyline", points=[(0, 0), (0, 6000), (100, 6000)]),
             CadEntity(id="anchor-1", layer="SYMBOLS", kind="circle", center=(50, 50), radius=8),
         ]
     )
     raw = export_dxf(request)
-    document = ezdxf.readString(raw.decode("utf-8"))
+    document = ezdxf.read(io.StringIO(raw.decode("utf-8")))
     assert document.header["$INSUNITS"] == 4
     assert len(document.modelspace()) == 3
     assert document.modelspace()[0].dxf.layer == "RACK_BEAMS"
