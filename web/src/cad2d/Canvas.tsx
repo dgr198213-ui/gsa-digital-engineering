@@ -258,6 +258,8 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ ids: string[]; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
+  const touches = useRef(new Map<number, Point>())
+  const pinch = useRef(0)
   const [dimensionStart, setDimensionStart] = useState<Point | null>(null)
   const [angularPoints, setAngularPoints] = useState<Point[]>([])
   const [chainPoints, setChainPoints] = useState<Point[]>([])
@@ -419,6 +421,10 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
     if (tool !== 'select' && tool !== 'dimension' && tool !== 'angularDimension' && tool !== 'dimensionChain' && view === 'plan') onPlace(worldPoint(event))
   }
   function pointerDown(event: PointerEvent<HTMLCanvasElement>) {
+    if (event.pointerType === 'touch') {
+      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (touches.current.size > 1) { if (drag.current) onMoveEnd(); drag.current = null; pan.current = null; pinch.current = 0; return }
+    }
     if (event.button === 1 || event.button === 2 || (event.button === 0 && event.shiftKey)) { pan.current = { last: { x: event.clientX, y: event.clientY } }; event.currentTarget.setPointerCapture(event.pointerId); event.preventDefault(); return }
     if (tool === 'measure' && view === 'plan') {
       let point = worldPoint(event)
@@ -462,6 +468,17 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
     if (found && view === 'plan' && !isLayerLocked(found)) { onMoveStart(); drag.current = { ids: selectedIds.includes(found.id) && selectedIds.length > 1 ? selectedIds.filter(id => visibleEntities.some(entity => entity.id === id && !isLayerLocked(entity))) : [found.id], last: point }; event.currentTarget.setPointerCapture(event.pointerId) }
   }
   function pointerMove(event: PointerEvent<HTMLCanvasElement>) {
+    if (event.pointerType === 'touch' && touches.current.has(event.pointerId)) {
+      const previous = touches.current.get(event.pointerId)!
+      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (touches.current.size === 2) {
+        const [a, b] = [...touches.current.values()], distance = Math.hypot(a.x - b.x, a.y - b.y), box = event.currentTarget.getBoundingClientRect()
+        if (pinch.current && distance) onZoom(distance / pinch.current, { x: (a.x + b.x) / 2 - box.left, y: (a.y + b.y) / 2 - box.top })
+        pinch.current = distance
+        return
+      }
+      if (tool === 'select' && !drag.current && !pan.current) pan.current = { last: previous }
+    }
     if (pan.current) { const next={x:event.clientX,y:event.clientY}; onPan({x:next.x-pan.current.last.x,y:next.y-pan.current.last.y}); pan.current.last=next; return }
     if (!drag.current) return
     const point = worldPoint(event)
@@ -469,6 +486,8 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
     if (Math.abs(delta.x) + Math.abs(delta.y) > 0) { onMoveMany(drag.current.ids, delta); drag.current.last = point }
   }
   function pointerUp(event: PointerEvent<HTMLCanvasElement>) {
+    touches.current.delete(event.pointerId)
+    pinch.current = 0
     if (drag.current) onMoveEnd()
     drag.current = null
     pan.current = null
