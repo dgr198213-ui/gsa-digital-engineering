@@ -254,7 +254,7 @@ function hitTest(entities: Entity[], point: Point, tolerance: number, view: View
   })
 }
 
-export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onCreateDimension, onCreateAngularDimension, onCreateDimensionChain, onSelect, onSelectPart, onMoveMany, onMoveStart, onMoveEnd, onPan, onZoom, onContextMenu }: Props) {
+export default function Canvas({ entities, layers, scale, origin, tool, selectedId, selectedPartId, view, profileFrameIndex, selectedIds, onSelectMany, onPlace, onCreateDimension, onCreateAngularDimension, onCreateDimensionChain, onSelect, onSelectPart, onMoveMany, onMoveStart, onMoveEnd, onPan, onZoom, onContextMenu, underlay }: Props & { underlay?: { img: HTMLCanvasElement; width: number; height: number } | null }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ ids: string[]; last: Point } | null>(null)
   const pan = useRef<{ last: Point } | null>(null)
@@ -292,6 +292,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
       ctx.clearRect(0, 0, rect.width, rect.height)
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, rect.width, rect.height)
+      const drawUnderlay = () => { if (underlay && view === 'plan') { ctx.globalAlpha = .45; ctx.drawImage(underlay.img, -origin.x * scale, rect.height - (underlay.height - origin.y) * scale, underlay.width * scale, underlay.height * scale); ctx.globalAlpha = 1 } }
       const step = 1000 * scale
       if (step > 5) {
         const ox = ((-origin.x * scale) % step + step) % step
@@ -301,6 +302,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
         for (let y = rect.height - oy; y > 0; y -= step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rect.width, y); ctx.stroke() }
       }
       const point = (p: Point) => worldToScreen(p, { origin, scale }, rect.height)
+      drawUnderlay()
       for (const entity of visibleEntities) {
         const selected = entity.id === selectedId || selectedIds.includes(entity.id)
         if (entity.type === 'dimension') { if (view === 'plan') drawDimension(ctx, entity, point, selected); continue }
@@ -407,7 +409,7 @@ export default function Canvas({ entities, layers, scale, origin, tool, selected
     draw()
     const observer = new ResizeObserver(draw); observer.observe(canvas)
     return () => observer.disconnect()
-  }, [visibleEntities, scale, origin, selectedId, selectedIds, selectedPartId, view, profileFrameIndex, dimensionStart, angularPoints, chainPoints, measureStart, measureEnd, measureResult])
+  }, [underlay, visibleEntities, scale, origin, selectedId, selectedIds, selectedPartId, view, profileFrameIndex, dimensionStart, angularPoints, chainPoints, measureStart, measureEnd, measureResult])
 
   function worldPoint(event: MouseEvent<HTMLCanvasElement> | PointerEvent<HTMLCanvasElement>): Point {
     const bounds = event.currentTarget.getBoundingClientRect()
