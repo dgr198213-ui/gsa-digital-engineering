@@ -1,6 +1,6 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Alzado y perfil</title>
-<style>body{margin:0;padding:12px;font:14px system-ui;color:#111;background:#fff}nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}select,button{font-size:16px;padding:6px}svg{width:100%;max-height:82vh;display:block}@media print{nav{display:none}}</style>
-<nav><a href="index.html">← Plano 2D</a><select id="r"></select><button onclick="print()">Imprimir / PDF</button></nav><div id="v"></div>
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lámina</title>
+<style>body{margin:0;padding:12px;font:14px system-ui;color:#111;background:#fff}nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}select,button{font-size:16px;padding:6px}svg{width:100%;max-height:82vh;display:block}table{width:100%;border-collapse:collapse;font-size:11px}td{border:1px solid #333;padding:4px;vertical-align:top}td input{display:block;width:100%;border:0;font-size:14px;font-weight:600}@page{size:A4 landscape;margin:8mm}@media print{nav{display:none}body{padding:0}svg{max-height:145mm}}</style>
+<nav><a href="index.html">← Plano 2D</a><select id="r"></select><button onclick="print()">Imprimir / PDF</button></nav><div id="v"></div><table id="c"><tr><td>Cliente<input data-k="cliente"></td><td>Denominación<input data-k="titulo" value="ESTANTERÍAS"></td><td>Ref.<input data-k="ref"></td></tr><tr><td>Dibujado<input data-k="autor"></td><td>Fecha<input data-k="fecha"></td><td>Plano nº<input data-k="num" value="1"></td></tr><tr><td colspan="3">Conforme con medidas por la propiedad (sello, firma y fecha)<br><br><br></td></tr></table>
 <script>
 'use strict';
 let objs=[],name='';try{const p=JSON.parse(localStorage.getItem('warehouse-cad:autosave'));objs=p.objects;name=p.name||''}catch(_){}
@@ -29,9 +29,18 @@ function draw(){
  const n=Math.max(2,Math.round(H/900));for(let i=0;i<n;i++){const a=H*i/n,b=H*(i+1)/n;line(px,Y(a),px+D,Y(a),'#888');line(i%2?px+D:px,Y(a),i%2?px:px+D,Y(b),'#888')}
  line(px,Y(H),px+D,Y(H),'#888');hdim(px,px+D,base+u*4);vdim(px+D+u*4,0,H);
  text(gx+W/2,u*3,'ALZADO');text(px+D/2,u*3,'PERFIL');
+ const py=base+u*12;
+ for(const y of [py,py+D])line(gx,y,gx+W,y,'#f59e0b',u*.4);
+ for(let i=0;i<=o.bays;i++)line(gx+i*o.bayW,py,gx+i*o.bayW,py+D,'#1d4ed8',u*.6);
+ for(let i=0;i<o.bays;i++)hdim(gx+i*o.bayW,gx+(i+1)*o.bayW,py+D+u*4);
+ line(gx-u*3,py,gx-u*3,py+D);for(const y of [py,py+D])line(gx-u*4,y,gx-u*2,y);text(gx-u*3.5,py+D/2,D,true);
+ text(gx+W/2,py-u*2,'PLANTA');
  const tw=px+D+u*8;
- s+=`<text x="${u}" y="${base+u*9}" font-size="${u*1.8}">${esc([name,o.codigo||o.name,'Medidas en mm','Representación orientativa, sin validación estructural'].filter(Boolean).join(' · '))}</text>`;
- view.innerHTML=`<svg viewBox="0 0 ${Math.max(tw,u*90)} ${base+u*11}">${s}</svg>`;
+ s+=`<text x="${u}" y="${py+D+u*9}" font-size="${u*1.8}">${esc([name,o.codigo||o.name,'Medidas en mm','Representación orientativa, sin validación estructural'].filter(Boolean).join(' · '))}</text>`;
+ view.innerHTML=`<svg viewBox="0 0 ${Math.max(tw,u*90)} ${py+D+u*11}">${s}</svg>`;
 }
+let caj={};try{caj=JSON.parse(localStorage.getItem('gsa-cajetin'))||{}}catch(_){}
+for(const i of document.querySelectorAll('#c input')){const k=i.dataset.k;if(caj[k]!==undefined)i.value=caj[k];else if(k==='fecha')i.value=new Date().toLocaleDateString('es-ES');
+ i.oninput=()=>{caj[k]=i.value;try{localStorage.setItem('gsa-cajetin',JSON.stringify(caj))}catch(_){}}}
 racks.forEach((o,i)=>sel.add(new Option(o.codigo||o.name||'Estantería '+(i+1),i)));sel.onchange=draw;draw();
 </script>
