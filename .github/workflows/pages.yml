@@ -33,11 +33,15 @@ jobs:
           npm --prefix web run typecheck
           npm --prefix web run test
           npm --prefix web run build
-      - name: Preserve previous demo under /demo
-        run: cp -R demo web/dist/demo
+      - name: Assemble site (editor at root, React workspace at /pro)
+        run: |
+          mkdir -p site/pro
+          cp -R demo/cad/. site/
+          cp -R web/dist/. site/pro/
+          cp -R demo site/demo
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web/dist
+          path: site
       - id: deployment
         uses: actions/deploy-pages@v4
