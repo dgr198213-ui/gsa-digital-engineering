@@ -14,9 +14,25 @@ client = TestClient(app)
 def test_export_dxf_declares_millimetres_and_preserves_geometry() -> None:
     request = CadExportRequest(
         entities=[
-            CadEntity(id="beam-1", layer="RACK_BEAMS", kind="line", points=[(0, 0), (2700, 0)]),
-            CadEntity(id="upright-1", layer="RACK_FRAMES", kind="polyline", points=[(0, 0), (0, 6000), (100, 6000)]),
-            CadEntity(id="anchor-1", layer="SYMBOLS", kind="circle", center=(50, 50), radius=8),
+            CadEntity(
+                id="beam-1",
+                layer="RACK_BEAMS",
+                kind="line",
+                points=[(0, 0), (2700, 0)],
+            ),
+            CadEntity(
+                id="upright-1",
+                layer="RACK_FRAMES",
+                kind="polyline",
+                points=[(0, 0), (0, 6000), (100, 6000)],
+            ),
+            CadEntity(
+                id="anchor-1",
+                layer="SYMBOLS",
+                kind="circle",
+                center=(50, 50),
+                radius=8,
+            ),
         ]
     )
     raw = export_dxf(request)
@@ -29,8 +45,18 @@ def test_export_dxf_declares_millimetres_and_preserves_geometry() -> None:
 
 
 def test_inspect_exported_dxf_reports_entities_and_mm() -> None:
-    raw = export_dxf(CadExportRequest(entities=[CadEntity(id="l1", kind="line", points=[(0, 0), (1000, 500)])]))
-    response = client.post("/cad/dxf/inspect", json={"content_base64": base64.b64encode(raw).decode("ascii")})
+    request = CadExportRequest(
+        entities=[
+            CadEntity(
+                id="l1",
+                kind="line",
+                points=[(0, 0), (1000, 500)],
+            )
+        ]
+    )
+    raw = export_dxf(request)
+    encoded = base64.b64encode(raw).decode("ascii")
+    response = client.post("/cad/dxf/inspect", json={"content_base64": encoded})
     assert response.status_code == 200
     data = response.json()
     assert data["units_code"] == 4
