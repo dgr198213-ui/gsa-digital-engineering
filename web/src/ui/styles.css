@@ -305,3 +305,20 @@ aside h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748
 .model-workspace-3d>.rack-3d-panel{flex:0 0 auto;min-height:0}
 .model-workspace-3d .rack-3d-svg{display:block;height:360px!important;min-height:360px!important;flex:0 0 360px!important}
 @media(min-height:850px){.model-workspace-3d .rack-3d-svg{height:clamp(360px,48vh,560px)!important;min-height:360px!important;flex-basis:clamp(360px,48vh,560px)!important}}
+
+/* Móvil: lienzo primero, panel debajo, barra deslizable */
+@media screen and (max-width:760px){
+  .shell{height:auto;min-height:100dvh;overflow-x:hidden}
+  header{flex-direction:column;align-items:stretch;gap:8px;padding:8px}
+  header>div:last-child{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding-bottom:4px;min-width:0}
+  header .btn{flex:0 0 auto;min-height:40px;font-size:13px}
+  .workspace{flex-direction:column}
+  .drawing{order:1;padding:8px;min-width:0}
+  aside{order:2;width:auto;max-height:none;overflow:visible;border-right:0;border-top:1px solid #dbe2ea}
+  .drawing-canvas{height:60dvh!important;min-height:320px;touch-action:none}
+  .drawing button,.workspace-mode-tabs button{min-height:38px;font-size:13px}
+  .viewport-tools{flex-wrap:wrap}
+  .viewport-tools span{display:none}
+  input,select{font-size:16px!important}
+  aside .btn,aside .tool{min-height:40px;font-size:13px}
+}
