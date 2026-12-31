@@ -8,6 +8,8 @@ import { screenToWorld } from '../geometry/transform'
 import { createSectionContours } from '../geometry/sectionProfiles'
 import { angularDimensionBounds, angularDimensionSweep, dimensionBounds, dimensionChainBounds, dimensionLength } from '../domain/dimensions'
 import { projectToDxf } from '../domain/dxfExport'
+import { importDxf } from '../domain/dxfImport'
+import { loadPdfUnderlay, type Underlay } from './pdfUnderlay'
 import { emptyProjectHistory, recordProjectChange, redoProjectChange, undoProjectChange } from '../domain/projectHistory'
 import { buildPartSchedule, partScheduleToCsv } from '../domain/partSchedule'
 import { parseProject, serializeProject } from '../persistence/projectJson'
@@ -43,6 +45,7 @@ export default function App() {
   const [workspaceMode, setWorkspaceMode] = useState<'model'|'layout'>('model')
   const [status, setStatus] = useState('Proyecto nuevo · sin guardar')
   const [projectName, setProjectName] = useState(project.name)
+  const [underlay, setUnderlay] = useState<Underlay | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null)
@@ -359,6 +362,29 @@ export default function App() {
     setStatus('Proyecto JSON exportado')
   }
 
+  const askNumber = (message: string) => Number((window.prompt(message) ?? '').replace(',', '.'))
+
+  async function importDxfFile(file?: File) {
+    if (!file) return
+    try {
+      const text = await file.text()
+      const width = askNumber('Ancho real del dibujo en metros. Sustituirá los elementos actuales (puedes deshacer).')
+      if (!(width > 0)) return
+      const { entities, skipped } = importDxf(text, width)
+      update(current => ({ ...current, entities }))
+      setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+      setStatus(`DXF importado: ${entities.length} elementos. Revisa alturas y niveles.${skipped ? ` Sin importar: ${skipped} grupos.` : ''}`)
+    } catch (error) { window.alert(`No se pudo importar: ${(error as Error).message}`) }
+  }
+
+  async function importPdf(file?: File) {
+    if (!file) return
+    const denominator = askNumber('Escala del plano: 1/…  (por ejemplo, 75)')
+    if (!(denominator > 0)) return
+    try { setUnderlay(await loadPdfUnderlay(file, denominator)); setStatus('PDF de fondo cargado (vista Planta).') }
+    catch (error) { window.alert(`No se pudo abrir el PDF: ${(error as Error).message}`) }
+  }
+
   async function importProject(file?: File) {
     if (!file) return
     try {
@@ -501,6 +527,8 @@ export default function App() {
         <button className="btn muted" onClick={redo} disabled={!history.future.length} title="Rehacer cambio">↷ Rehacer</button>
         <button className="btn muted" onClick={newProject}>Nuevo</button>
         <button className="btn muted" onClick={() => fileRef.current?.click()}>Abrir JSON</button>
+        <label className="btn muted">Importar DXF<input hidden type="file" accept=".dxf" onChange={event => { void importDxfFile(event.target.files?.[0]); event.target.value = '' }}/></label>
+        {underlay ? <button className="btn muted" onClick={() => setUnderlay(null)}>Quitar PDF</button> : <label className="btn muted">PDF de fondo<input hidden type="file" accept=".pdf" onChange={event => { void importPdf(event.target.files?.[0]); event.target.value = '' }}/></label>}
         <input ref={fileRef} hidden type="file" accept=".json,application/json" onChange={event => void importProject(event.target.files?.[0])}/>
         <button className="btn muted" onClick={exportDxf}>Exportar DXF</button><button className="btn" onClick={exportProject}>Exportar proyecto</button>
       </div>
@@ -581,7 +609,7 @@ export default function App() {
         {workspaceMode === 'model' ? <div className={show3D ? "model-workspace model-workspace-3d" : "model-workspace"}>
         <div className="view-tabs">{([['plan','Planta'],['elevation','Alzado'],['profile','Perfil']] as const).map(([key,label]) => <button key={key} className={!show3D && view === key ? 'active' : ''} onClick={() => { setView(key); setShow3D(false); setTool('select'); requestAnimationFrame(() => fitView(key)) }}>{label}</button>)}<button className={show3D ? 'active' : ''} onClick={() => { setShow3D(true); setTool('select'); const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); if (rack) { setSelectedId(rack.id); setSelectedPartId(null) } }}>3D</button></div>
         <div className="bar"><span>{show3D ? 'VISTA TRIDIMENSIONAL' : ({plan:'PLANTA',elevation:'ALZADO FRONTAL',profile:'PERFIL LATERAL'})[view]} · ESPACIO DE MODELO</span><span>{show3D ? 'Girar · zoom · seleccionar' : 'Herramienta: ' + toolNames[tool]}</span></div><div className="viewport-tools"><button onClick={()=>fitView()}>Encuadrar vista</button><button onClick={()=>setScale(v=>Math.min(.5,v*1.2))}>＋</button><button onClick={()=>setScale(v=>Math.max(.005,v/1.2))}>−</button>{!show3D && view === 'profile' && activeRack && <label className="profile-frame-picker">Bastidor transversal<select value={Math.min(profileFrameIndex,activeRack.bayCount)} onChange={event=>{setProfileFrameIndex(Number(event.target.value));setSelectedId(activeRack.id);setSelectedPartId(null)}}>{Array.from({length:activeRack.bayCount+1},(_,index)=><option key={index} value={index}>Bastidor {index+1}</option>)}</select></label>}<span>Pan: botón central o Mayús + arrastrar · Zoom: rueda</span></div>
-        {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <><Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/><StlExportPanel system={rack} setStatus={setStatus}/></> : <div className="empty-3d">Añade o selecciona un sistema para visualizarlo en 3D.</div> })() : <Canvas entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas} onContextMenu={handleContextMenu}/ >}
+        {show3D ? (() => { const rack = selected?.type === 'rackSystem' && visibleEntities.some(entity => entity.id === selected.id) ? selected : visibleEntities.find((entity): entity is RackSystem => entity.type === 'rackSystem'); return rack ? <><Rack3DView system={rack} selectedPartId={selectedPartId} onSelectPart={id => { setSelectedId(rack.id); setSelectedPartId(id) }}/><StlExportPanel system={rack} setStatus={setStatus}/></> : <div className="empty-3d">Añade o selecciona un sistema para visualizarlo en 3D.</div> })() : <Canvas underlay={underlay} entities={project.entities} layers={project.layers} scale={scale} origin={origin} tool={tool} selectedId={selectedId} selectedPartId={selectedPart?.id ?? null} view={view} profileFrameIndex={Math.min(profileFrameIndex, activeRack?.bayCount ?? 0)} selectedIds={selectedIds} onSelectMany={ids => { setSelectedIds(ids); setSelectedId(ids.length ? ids[ids.length - 1] : null); setSelectedPartId(null) }} onPlace={place} onCreateDimension={createDimension} onCreateAngularDimension={createAngularDimension} onCreateDimensionChain={createDimensionChain} onSelect={id => { setSelectedId(id); setSelectedIds(id ? [id] : []); setSelectedPartId(null) }} onSelectPart={id => setSelectedPartId(id)} onMoveMany={moveEntities} onMoveStart={beginMoveTransaction} onMoveEnd={endMoveTransaction} onPan={panCanvas} onZoom={zoomCanvas} onContextMenu={handleContextMenu}/ >}
         <div className="bar foot">Modelo geométrico preliminar · No realiza cálculo estructural ni certificación normativa.</div>
 
         </div> : <SheetLayout entities={visibleEntities} projectName={projectName}/> }
