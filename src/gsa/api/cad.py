@@ -1,6 +1,6 @@
 import base64
-import binascii
 
+import ezdxf
 from fastapi import APIRouter, HTTPException
 
 from gsa.cad.contracts import (
@@ -28,11 +28,10 @@ def create_dxf(payload: CadExportRequest) -> DxfExportResponse:
         content = export_dxf(payload)
     except DxfInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, ezdxf.DXFError) as exc:
         raise HTTPException(status_code=422, detail="La geometría CAD contiene valores no válidos.") from exc
-    filename = "gsa-cad-export.dxf"
     return DxfExportResponse(
-        filename=filename,
+        filename="gsa-cad-export.dxf",
         content_base64=base64.b64encode(content).decode("ascii"),
         entity_count=len(payload.entities),
         units="mm",
