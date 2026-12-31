@@ -2,20 +2,21 @@
 (() => {
   document.getElementById('btnPiezas').addEventListener('click', () => {
     const parts = new Map(); let skipped = 0;
-    const add = (name, measure, qty) => { const k = name + ';' + measure; parts.set(k, (parts.get(k) || 0) + qty); };
+    const clean = (t) => String(t || '').replace(/[;\r\n]/g, ' ').replace(/^[=+\-@\t]+/, '').trim();
+    const add = (o, name, measure, qty) => { const k = [name, measure, clean(o.fabricante) || 'Sin indicar', clean(o.modelo) || '-', o.material === 'usado' ? 'Segunda mano' : 'Nuevo'].join(';'); parts.set(k, (parts.get(k) || 0) + qty); };
     for (const o of window.getProject().objects) {
-      if (o.type !== 'rack') continue;
+      if (o.type !== 'rack' || o.obra === 'existente') continue;
       if (o.kind !== 'selective') { skipped++; continue; }
       const cotas = String(o.cotas || '').split(/[^0-9]+/).map(Number).filter(n => n > 0);
       const beamLevels = cotas.length || o.levels - 1;
       const height = o.montante > 0 ? o.montante : cotas.length ? Math.max(...cotas) + 700 : o.levels * (o.levelH || 1500);
       const rows = o.rows === 2 ? 2 : 1, frames = (o.bays + 1) * rows;
-      add('Bastidor', height + ' x ' + o.depth, frames);
-      add('Placa base', '-', frames * 2);
-      if (beamLevels > 0) add('Larguero', String(o.bayW), o.bays * beamLevels * 2 * rows);
+      add(o, 'Bastidor', height + ' x ' + o.depth, frames);
+      add(o, 'Placa base', '-', frames * 2);
+      if (beamLevels > 0) add(o, 'Larguero', String(o.bayW), o.bays * beamLevels * 2 * rows);
     }
     if (!parts.size) return alert('No hay estanterías de paletización convencional en el plano.');
-    const csv = ['Pieza;Medida (mm);Cantidad', ...[...parts].map(([k, q]) => k + ';' + q),
+    const csv = ['Pieza;Medida (mm);Fabricante;Modelo;Material;Cantidad', ...[...parts].map(([k, q]) => k + ';' + q),
       'AVISO: lista orientativa sin validación estructural. No incluye anclajes ni accesorios.',
       ...(skipped ? ['Estanterías de otro tipo no contadas: ' + skipped] : [])].join('\r\n');
     const a = document.createElement('a');
