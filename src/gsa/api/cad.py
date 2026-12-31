@@ -29,7 +29,10 @@ def create_dxf(payload: CadExportRequest) -> DxfExportResponse:
     except DxfInputError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except (ValueError, TypeError, ezdxf.DXFError) as exc:
-        raise HTTPException(status_code=422, detail="La geometría CAD contiene valores no válidos.") from exc
+        raise HTTPException(
+            status_code=422,
+            detail="La geometría CAD contiene valores no válidos.",
+        ) from exc
     return DxfExportResponse(
         filename="gsa-cad-export.dxf",
         content_base64=base64.b64encode(content).decode("ascii"),
