@@ -13,6 +13,10 @@ Plataforma modular para ingeniería, gestión documental, gemelo digital e inspe
 - Mantener trazabilidad, permisos y auditoría.
 - Incorporar más adelante un AI Gateway con políticas de privacidad y presupuesto.
 
+## Consolidación CAD
+
+La integración de los repositorios CAD y de ingeniería se gestiona mediante una estrategia incremental y trazable. Consulta [el plan de consolidación](docs/integration/CONSOLIDATED_CAD_INTEGRATION.md) para ver el inventario de fuentes, la arquitectura objetivo, los criterios de aceptación y los límites de validación.
+
 ## Arquitectura
 Monolito modular con API FastAPI, PostgreSQL/PostGIS, almacenamiento local y trabajadores para procesos CAD/documentales. Ver [arquitectura](docs/architecture.md), [modelo de datos](docs/data-model.md), [seguridad y operación](docs/security-operations.md) y [roadmap](docs/roadmap.md).
 
