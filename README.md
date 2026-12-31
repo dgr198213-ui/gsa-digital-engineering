@@ -72,7 +72,7 @@ Comprobar `http://127.0.0.1:8000/health` y la documentación OpenAPI en `/docs`.
 
 - Los perfiles y dimensiones genéricos del editor son ilustrativos, no datos de fabricante ni detalles constructivos validados.
 - La geometría visual no acredita capacidad portante, estabilidad, cumplimiento normativo ni aptitud para montaje.
-- Los módulos de cálculo estructural independientes no se han incorporado a esta aplicación web.
+- El panel técnico heredado se incluye únicamente como módulo experimental para conservar la interfaz y sus pruebas. Sus valores, análisis y evaluaciones no están validados para uso profesional; la emisión de certificados ficticios está deshabilitada.
 - La API DXF no realiza cálculo estructural ni convierte automáticamente unidades.
 - Los valores desconocidos no deben interpretarse como cero.
 - No introducir datos reales de clientes hasta implantar autenticación, autorización, almacenamiento seguro, auditoría y política de privacidad.
