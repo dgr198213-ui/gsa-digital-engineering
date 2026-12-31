@@ -383,6 +383,30 @@
 
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // Gestos táctiles: dos dedos = zoom y desplazamiento.
+  const touches = new Map(); let gesture = null;
+  cv.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    touches.set(e.pointerId, evtPos(e));
+    if (touches.size > 1) { e.stopImmediatePropagation(); state.op = null; gesture = { d: 0 }; requestDraw(); }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, evtPos(e));
+    if (!gesture) return;
+    e.stopImmediatePropagation();
+    if (touches.size < 2) return;
+    const [a, b] = [...touches.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
+    if (gesture.d && d) { state.view.ox += x - gesture.x; state.view.oy += y - gesture.y; zoomAt(x, y, d / gesture.d); }
+    Object.assign(gesture, { d, x, y });
+  });
+  const lift = (e) => {
+    if (!touches.delete(e.pointerId) || !gesture) return;
+    e.stopImmediatePropagation(); gesture.d = 0; if (!touches.size) gesture = null;
+  };
+  cv.addEventListener('pointerup', lift);
+  cv.addEventListener('pointercancel', lift);
+
   cv.addEventListener('pointerdown', (e) => {
     cv.focus();
     const [sx, sy] = evtPos(e);
@@ -414,7 +438,7 @@
         renderPanel();
       } else {
         if (!e.shiftKey) state.sel.clear();
-        state.op = { kind: 'box', a: raw, b: raw, sx, sy };
+        state.op = e.pointerType === 'touch' ? { kind: 'pan', sx, sy, ox: state.view.ox, oy: state.view.oy } : { kind: 'box', a: raw, b: raw, sx, sy };
         renderPanel();
       }
       requestDraw();
@@ -1314,6 +1338,10 @@
     } catch (_) { loaded = null; }
     state.project = loaded || demoProject();
     window.getProject = () => state.project;
+    document.getElementById('btnAlzado').addEventListener('click', () => {
+      try { localStorage.setItem(AUTOSAVE_KEY, W.serialize(state.project)); location.href = 'alzado.html'; }
+      catch (_) { alert('El navegador no permite guardar el plano para el alzado.'); }
+    });
     window.dxfImport = (p) => { try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(p)); window.addEventListener('beforeunload', () => localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(p))); location.reload(); } catch (_) { alert('El navegador no permite guardar el plano.'); } };
     document.getElementById('btn3d').addEventListener('click', () => {
       try { localStorage.setItem(AUTOSAVE_KEY, W.serialize(state.project)); location.href = '3d.html'; }
