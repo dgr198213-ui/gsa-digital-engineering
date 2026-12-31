@@ -8,7 +8,6 @@ import {
 import {
   getRequiredValidations,
   isValidForUse,
-  generateCertificateContent,
   type ValidationRecord,
   type LifecycleState,
 } from '../engineering/validationUNE58014'
@@ -81,7 +80,14 @@ export default function NormativaPanel({ system, project, setStatus }: Props) {
 
   return (
     <section className="normativa-panel">
-      <h3>Cumplimiento Normativo</h3>
+      <h3>Herramientas técnicas · módulo experimental</h3>
+      <div role="alert" className="validation-status invalid">
+        <strong>NO VALIDADO PARA USO PROFESIONAL.</strong> Este módulo contiene valores de ejemplo,
+        hipótesis genéricas y validaciones incompletas. No constituye cálculo estructural,
+        certificado, placa de cargas aprobada ni evaluación normativa. No utilizar sus resultados
+        para diseñar, montar, inspeccionar o autorizar instalaciones. Requiere datos de fabricante,
+        normativa controlada, hipótesis justificadas y revisión por técnico competente.
+      </div>
       <div className="normativa-tabs">
         <button className={tab === 'especificacion' ? 'active' : ''} onClick={() => setTab('especificacion')}>
           Especificación
@@ -152,15 +158,10 @@ export default function NormativaPanel({ system, project, setStatus }: Props) {
           <div className={`validation-status ${validityCheck.valid ? 'valid' : 'invalid'}`}>
             {validityCheck.valid ? '✓ Válido para uso' : `✗ Faltan: ${validityCheck.missingValidations.join(', ')}`}
           </div>
-          <button className="btn muted" onClick={() => downloadContent(
-            generateCertificateContent(
-              { id: 'temp', systemId: system.id, validationType: 'uso', status: 'pendiente', validator: { id: 'v', name: 'Validador', type: 'persona-competente', qualifications: [] } },
-              system,
-            ),
-            `${system.name}-certificado.txt`,
-          )}>
-            Generar certificado
-          </button>
+          <p className="hint">
+            La emisión de certificados está deshabilitada: no existen registros reales de validación
+            ni una identidad de técnico validador verificada.
+          </p>
         </div>
       )}
 
