@@ -5,7 +5,6 @@ from collections import Counter
 
 import ezdxf
 from ezdxf import bbox
-from ezdxf.enums import TextEntityAlignment
 
 from gsa.cad.contracts import CadExportRequest, DxfInspectResponse
 
@@ -49,7 +48,8 @@ def inspect_dxf_base64(content_base64: str) -> DxfInspectResponse:
     if units_code == 0:
         warnings.append("El DXF no declara unidades; no se debe asumir que sus coordenadas son milímetros.")
     elif units_code != 4:
-        warnings.append(f"El DXF declara { _UNIT_NAMES.get(units_code, 'unidades no identificadas') }; requiere conversión explícita antes de combinarlo con geometría en mm.")
+        unit_name = _UNIT_NAMES.get(units_code, "unidades no identificadas")
+        warnings.append(f"El DXF declara {unit_name}; requiere conversión explícita antes de combinarlo con geometría en mm.")
 
     extents_result = bbox.extents(modelspace, fast=True)
     extents = None
