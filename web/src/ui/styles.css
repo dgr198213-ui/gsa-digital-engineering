@@ -314,6 +314,28 @@ aside h3{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#64748
 @media(min-height:850px){.installation-3d-canvas{height:clamp(360px,48vh,560px);flex-basis:clamp(360px,48vh,560px)}}
 @media(max-width:760px){.installation-3d-canvas{min-height:300px;height:46vh}}
 
+/* Phase 3 live twin: colour modes, status strips and field records. */
+.twin-mode-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid #e2e8f0;background:#f8fafc}
+.twin-mode-tabs button{border:1px solid #cbd5e1;background:#fff;border-radius:5px;padding:5px 10px;font-size:11px;cursor:pointer;color:#475569}
+.twin-mode-tabs button.active{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:650}
+.twin-mode-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.twin-compare-load{font-size:11px;padding:5px 10px}
+.twin-status-strip{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:7px 12px;background:#fffbeb;border-bottom:1px solid #fde68a;font-size:11px;color:#92400e}
+.twin-status-strip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;border:1px solid #00000022}
+.twin-overdue{color:#b91c1c;font-weight:700}
+.twin-compare-error{padding:6px 12px;color:#b91c1c}
+.twin-state-panel{margin:10px 0;padding:10px;border:1px solid #99f6e4;border-radius:6px;background:#f0fdf9}
+.twin-state-panel h4{margin:0 0 6px;font-size:12px;color:#115e59}
+.twin-state-panel h5{margin:12px 0 6px;font-size:11px;color:#115e59}
+.twin-state-panel .property-grid{margin:6px 0}
+.twin-state-panel .btn{margin-top:6px}
+.twin-summary{display:flex;flex-direction:column;gap:3px;padding:8px;border-radius:5px;background:#fff;border:1px solid #ccfbf1;font-size:11px;color:#134e4a}
+.twin-records{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.twin-record{padding:7px 9px;border:1px solid #e2e8f0;border-left-width:4px;border-radius:4px;background:#fff;font-size:11px;color:#334155;display:flex;flex-direction:column;gap:2px}
+.twin-record small{color:#64748b}
+.twin-record-actions{display:flex;gap:6px;margin-top:4px}
+.twin-record-actions .btn{margin-top:0;font-size:10px;padding:4px 8px}
+
 /* Móvil: lienzo primero, panel debajo, barra deslizable */
 @media screen and (max-width:760px){
   .shell{height:auto;min-height:100dvh;overflow-x:hidden}
