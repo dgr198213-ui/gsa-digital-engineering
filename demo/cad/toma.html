@@ -6,6 +6,7 @@
 <label>Intervención<select name="obra"><option value="nueva">Obra nueva</option><option value="existente">Ya montada</option><option value="sustituir">Sustituir completa</option></select></label>
 <label>Fabricante<input name="fabricante"></label><label>Modelo / sistema<input name="modelo"></label>
 <label>Material<select name="material"><option value="nuevo">Nuevo</option><option value="usado">Segunda mano</option></select></label>
+<label>Tipo de sistema<select name="kind"><option value="selective">Convencional</option><option value="drivein">Compacta drive-in</option><option value="pushback">Push-back</option><option value="flow">Dinámica (rodillos)</option><option value="mobile">Bases móviles</option><option value="cantilever">Cantilever</option><option value="shelving">Picking manual</option><option value="mezzanine">Entreplanta</option></select></label>
 <label>Módulos<input name="bays" type="number" min="1" max="200" required></label>
 <label>Ancho de módulo, largo de larguero (mm)<input name="bayW" type="number" min="500" value="2700" required></label>
 <label>Fondo de bastidor (mm)<input name="depth" type="number" min="200" value="1100" required></label>
@@ -25,7 +26,7 @@ f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
   if(!p||p.name==='Almacén de demostración')p={app:'warehouse-cad',version:1,name:'Toma de datos',units:'metric',objects:[]};
   let y=p.objects.filter(o=>o.type==='rack').reduce((a,o)=>Math.max(a,o.y+o.depth/2+ +d.aisle),0);
   for(let i=1;i<=+d.n;i++){const ref=d.codigo+(+d.n>1?'-'+i:'');
-   p.objects.push({type:'rack',kind:'selective',name:ref||'R'+(p.objects.length+1),codigo:ref,obra:d.obra,fabricante:d.fabricante,modelo:d.modelo,material:d.material,
+   p.objects.push({type:'rack',kind:d.kind,name:ref||'R'+(p.objects.length+1),codigo:ref,obra:d.obra,fabricante:d.fabricante,modelo:d.modelo,material:d.material,
     x:d.bays*d.bayW/2,y:y+d.depth/2,rot:0,bays:+d.bays,bayW:+d.bayW,depth:+d.depth,rows:1,levels:cot.length+1,cotas:cot.join(','),montante:+d.montante,perBay:+d.perBay});
    y+=+d.depth+ +d.aisle}
   localStorage.setItem(KEY,JSON.stringify(p));m.textContent='Añadido: '+d.n+' fila(s). Total en el plano: '+p.objects.filter(o=>o.type==='rack').length+'.';f.codigo.value='';

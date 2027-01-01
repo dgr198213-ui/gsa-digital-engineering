@@ -29,6 +29,6 @@ function laminaSVG(o,name){
  line(gx-u*3,py,gx-u*3,py+D);for(const y of [py,py+D])line(gx-u*4,y,gx-u*2,y);text(gx-u*3.5,py+D/2,D,true);
  text(gx+W/2,py-u*2,'PLANTA');
  const tw=px+D+u*8;
- s+=`<text x="${u}" y="${py+D+u*9}" font-size="${u*1.8}">${esc([name,o.codigo||o.name,'Medidas en mm',[o.fabricante,o.modelo].filter(Boolean).join(' '),{existente:'Instalación existente',sustituir:'A sustituir'}[o.obra],o.material==='usado'&&'Material de segunda mano','Representación orientativa, sin validación estructural'].filter(Boolean).join(' · '))}</text>`;
+ s+=`<text x="${u}" y="${py+D+u*9}" font-size="${u*1.8}">${esc([name,o.codigo||o.name,'Medidas en mm',o.kind&&o.kind!=='selective'&&'Alzado y perfil esquemáticos de sistema convencional',[o.fabricante,o.modelo].filter(Boolean).join(' '),{existente:'Instalación existente',sustituir:'A sustituir'}[o.obra],o.material==='usado'&&'Material de segunda mano','Representación orientativa, sin validación estructural'].filter(Boolean).join(' · '))}</text>`;
  return `<svg viewBox="0 0 ${Math.max(tw,u*90)} ${py+D+u*11}">${s}</svg>`;
 }

@@ -47,6 +47,11 @@
   const RACK_KINDS = {
     selective: { label: 'Paletización convencional' },
     drivein: { label: 'Compacta drive-in' },
+    pushback: { label: 'Push-back' },
+    flow: { label: 'Dinámica (rodillos)' },
+    mobile: { label: 'Bases móviles' },
+    cantilever: { label: 'Cantilever' },
+    mezzanine: { label: 'Entreplanta' },
     shelving: { label: 'Picking manual' },
   };
 
@@ -227,11 +232,12 @@
 
   function rackDims(o) {
     const L = o.bays * o.bayW;
-    const D = o.kind === 'drivein' ? o.depth : o.rows === 2 ? 2 * o.depth + o.flue : o.depth;
+    const D = ['drivein', 'pushback', 'flow'].includes(o.kind) ? o.depth : o.rows === 2 ? 2 * o.depth + o.flue : o.depth;
     return { L, D };
   }
   function rackPositions(o) {
-    if (o.kind === 'drivein') return o.bays * o.levels * Math.max(1, Math.floor(o.depth / o.palletD));
+    if (o.kind === 'cantilever' || o.kind === 'mezzanine') return 0;
+    if (['drivein', 'pushback', 'flow'].includes(o.kind)) return o.bays * o.levels * Math.max(1, Math.floor(o.depth / o.palletD));
     if (o.kind === 'shelving') return o.bays * o.levels * o.rows;
     return o.bays * o.perBay * o.levels * o.rows;
   }
