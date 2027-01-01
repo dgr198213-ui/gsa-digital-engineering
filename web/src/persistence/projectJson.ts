@@ -60,6 +60,33 @@ export function parseProject(raw: string): Project {
       if (item.suppressedPartKeys !== undefined && (!Array.isArray(item.suppressedPartKeys) || !item.suppressedPartKeys.every((key: unknown) => typeof key === 'string' && key.length > 0))) {
         throw new Error('El sistema contiene identificadores de piezas suprimidas no válidos.')
       }
+      // Fase 3: estado vivo del gemelo (opcional; proyectos antiguos no lo traen).
+      if (item.damageObservations !== undefined && (!Array.isArray(item.damageObservations) || !item.damageObservations.every((entry: unknown) => {
+        if (!entry || typeof entry !== 'object') return false
+        const o = entry as Record<string, unknown>
+        return typeof o.id === 'string' && o.id.length > 0
+          && typeof o.partId === 'string' && o.partId.length > 0
+          && (o.partSemanticKey === undefined || typeof o.partSemanticKey === 'string')
+          && typeof o.partKind === 'string' && o.partKind.length > 0
+          && typeof o.damageCode === 'string' && o.damageCode.length > 0
+          && isFiniteNumber(o.measurementMm) && (o.measurementMm as number) >= 0
+          && typeof o.description === 'string'
+          && typeof o.inspectorName === 'string'
+          && typeof o.detectedDate === 'string' && o.detectedDate.length > 0
+          && ['abierto', 'en-reparacion', 'reparado'].includes(String(o.status))
+      }))) throw new Error('El sistema contiene observaciones de daño no válidas.')
+      if (item.inspections !== undefined && (!Array.isArray(item.inspections) || !item.inspections.every((entry: unknown) => {
+        if (!entry || typeof entry !== 'object') return false
+        const r = entry as Record<string, unknown>
+        return typeof r.id === 'string' && r.id.length > 0
+          && typeof r.systemId === 'string' && r.systemId.length > 0
+          && ['visual', 'experto'].includes(String(r.inspectionType))
+          && typeof r.inspectorName === 'string'
+          && typeof r.inspectionDate === 'string' && r.inspectionDate.length > 0
+          && typeof r.nextInspectionDate === 'string' && r.nextInspectionDate.length > 0
+          && Array.isArray(r.findings) && (r.findings as unknown[]).every(f => typeof f === 'string')
+          && ['completada', 'pendiente'].includes(String(r.status))
+      }))) throw new Error('El sistema contiene registros de inspección no válidos.')
     }
     if (item.type === 'rackFrame' && (!validBounds(item.bounds) || !isFiniteNumber(item.levels) || item.levels < 1 || !isFiniteNumber(item.uprightWidthMm) || item.uprightWidthMm <= 0 || !isFiniteNumber(item.bracePanels) || item.bracePanels < 1)) {
       throw new Error('El bastidor contiene dimensiones o parámetros no válidos.')

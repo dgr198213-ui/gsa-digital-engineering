@@ -35,12 +35,49 @@ export type RackPartOverride = {
   semanticKey: string
   patch: Partial<Pick<RackPart, 'name' | 'x' | 'y' | 'z' | 'width' | 'depth' | 'height'>> & { sectionProfile?: RackPartSectionProfile | null }
 }
+/**
+ * Fase 3 (gemelo vivo): observación REAL de daño registrada por un inspector
+ * sobre una pieza concreta. No es la simulación del panel de normativa:
+ * solo existe si alguien la registra y persiste con el proyecto.
+ * El nivel (verde/ámbar/rojo) se deriva al pintar con `assessDamageEN15635`.
+ */
+export type DamageObservationStatus = 'abierto' | 'en-reparacion' | 'reparado'
+export type DamageObservation = {
+  id: string
+  /** Pieza observada; se guarda también la clave semántica para sobrevivir a regeneraciones. */
+  partId: string
+  partSemanticKey?: string
+  partKind: RackPartKind
+  /** Código EN 15635 (DB, DF, FV, …) introducido por el inspector. */
+  damageCode: string
+  /** Medición de la deformación en mm. */
+  measurementMm: number
+  description: string
+  inspectorName: string
+  detectedDate: string
+  status: DamageObservationStatus
+  repairedDate?: string
+  repairDescription?: string
+}
+export type InspectionRecordLite = {
+  id: string
+  systemId: string
+  inspectionType: 'visual' | 'experto'
+  inspectorName: string
+  inspectionDate: string
+  nextInspectionDate: string
+  findings: string[]
+  status: 'completada' | 'pendiente'
+}
 export type RackSystem = Base & {
   type: 'rackSystem'
   typology?: 'conventional' | 'cantilever' | 'drive-in' | 'push-back' | 'pallet-live' | 'mezzanine'
   parts: RackPart[]
   partOverrides?: RackPartOverride[]
   suppressedPartKeys?: string[]
+  /** Fase 3: observaciones reales de daño e inspecciones del gemelo vivo. */
+  damageObservations?: DamageObservation[]
+  inspections?: InspectionRecordLite[]
   bounds: Rect & { width: number; height: number }
   bayCount: number
   bayWidthMm: number
