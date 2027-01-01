@@ -467,8 +467,19 @@
         push({ t: 'line', a: f(x, -D / 2 + 150), b: f(x, D / 2 - 150), stroke: color, w: 'thin', dash: true });
       }
     }
+    const line = (ax, ay, bx, by, dash) => push({ t: 'line', a: f(ax, ay), b: f(bx, by), stroke: color, w: 'thin', dash });
+    if (o.kind === 'pushback' || o.kind === 'flow') {
+      for (let i = 0; i < o.bays; i++) {
+        const x = x0 + (i + 0.5) * o.bayW, a = Math.min(o.bayW * 0.25, D * 0.2);
+        line(x, D / 2 - 150, x, -D / 2 + 150, o.kind === 'pushback');
+        for (const y of o.kind === 'flow' ? [-D / 2 + 150, 0] : [-D / 2 + 150]) { line(x, y, x - a, y + a); line(x, y, x + a, y + a); }
+      }
+    } else if (o.kind === 'mezzanine') { line(x0, -D / 2, L / 2, D / 2); line(x0, D / 2, L / 2, -D / 2); }
+    else if (o.kind === 'cantilever') { line(x0, 0, L / 2, 0); for (let i = 0; i <= o.bays; i++) line(x0 + i * o.bayW, -D, x0 + i * o.bayW, D); }
+    else if (o.kind === 'mobile') { for (let i = 0; i <= o.bays; i++) line(x0 + i * o.bayW, -D * 1.3, x0 + i * o.bayW, D * 1.3, true); }
     const n = rackPositions(o);
-    const s = `${o.name ? o.name + '  ' : ''}${n.toLocaleString('en-US')} ${o.kind === 'shelving' ? 'loc' : 'plt'}`;
+    const tag = { drivein: 'DI', pushback: 'PB', flow: 'DIN', mobile: 'MOV', cantilever: 'CANT', mezzanine: 'ENT', shelving: 'PM' }[o.kind];
+    const s = `${tag ? tag + ' · ' : ''}${o.name ? o.name + '  ' : ''}${n.toLocaleString('en-US')} ${o.kind === 'shelving' ? 'loc' : 'plt'}`;
     const h = Math.min(clamp(D * 0.28, 120, 450), (L * 0.9) / Math.max(1, s.length * 0.6));
     // Background plate so bay lines do not run through the label (skipped in DXF).
     const tf = frame(o.x, o.y, readable(o.rot));

@@ -1338,6 +1338,31 @@
     } catch (_) { loaded = null; }
     state.project = loaded || { name: 'Proyecto nuevo', units: 'metric', objects: [] };
     window.getProject = () => state.project;
+    // Alinear y distribuir estanterías (seleccionadas, o todas si no hay selección).
+    const dlg = $('#dlgOrder');
+    $('#btnOrder').addEventListener('click', () => dlg.showModal());
+    dlg.addEventListener('close', () => {
+      const act = dlg.returnValue; dlg.returnValue = '';
+      if (!act || act === 'cancel') return;
+      const sel = selected().filter((o) => o.type === 'rack');
+      const racks = (sel.length ? sel : state.project.objects.filter((o) => o.type === 'rack')).filter(editable);
+      if (racks.length < 2) return;
+      const size = (o) => {
+        const l = o.bays * o.bayW, d = !['drivein', 'pushback', 'flow'].includes(o.kind) && o.rows === 2 ? 2 * o.depth + o.flue : o.depth;
+        return o.rot % 180 ? { x: d, y: l } : { x: l, y: d };
+      };
+      const aisle = Math.max(0, Number($('#aisle').value) || 0);
+      checkpoint();
+      if (act === 'left' || act === 'top') {
+        const k = act === 'left' ? 'x' : 'y', min = Math.min(...racks.map((o) => o[k] - size(o)[k] / 2));
+        for (const o of racks) o[k] = Math.round(min + size(o)[k] / 2);
+      } else {
+        const k = act === 'downwards' ? 'y' : 'x', list = [...racks].sort((a, b) => a[k] - b[k]);
+        let edge = list[0][k] - size(list[0])[k] / 2;
+        for (const o of list) { o[k] = Math.round(edge + size(o)[k] / 2); edge += size(o)[k] + aisle; }
+      }
+      changed();
+    });
     for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => {
       try { localStorage.setItem(AUTOSAVE_KEY, W.serialize(state.project)); location.href = b.dataset.go; }
       catch (_) { alert('El navegador no permite guardar el plano.'); }
