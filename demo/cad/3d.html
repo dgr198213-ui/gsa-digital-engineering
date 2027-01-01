@@ -18,8 +18,8 @@ for(const o of objs){
   box(world,Math.hypot(c-a,d-b),1,(o.thick||200)/1000,(a+c)/2,.5,(b+d)/2,0x9aa4b2).rotation.y=-Math.atan2(d-b,c-a);}
  else if(o.type==='column')box(world,o.size/1000,8,o.size/1000,o.x/1000,4,o.y/1000,0x6b7280);
  else if(o.type==='rack'){
-  const col={revisar:0xfacc15,fuera:0xef4444}[o.estado]||(o.obra==='existente'?0x8b949e:o.obra==='sustituir'?0xfb7185:0);
-  const g=new THREE.Group();g.userData.ficha=[o.codigo||o.name,{revisar:'En revisión',fuera:'Fuera de servicio'}[o.estado]||'Operativa',o.incidencias].filter(Boolean).join(' · ');g.position.set(o.x/1000,0,o.y/1000);g.rotation.y=-o.rot*Math.PI/180;world.add(g);
+  const col=(o.obra==='existente'?0x8b949e:o.obra==='sustituir'?0xfb7185:0);
+  const g=new THREE.Group();g.userData.ficha=[o.codigo||o.name,[o.fabricante,o.modelo].filter(Boolean).join(' '),{existente:'Ya montada',sustituir:'A sustituir'}[o.obra]||'Obra nueva'].filter(Boolean).join(' · ');g.position.set(o.x/1000,0,o.y/1000);g.rotation.y=-o.rot*Math.PI/180;world.add(g);
   const bw=o.bayW/1000,L=o.bays*bw,dp=o.depth/1000,lh=(o.levelH||1500)/1000,cotas=String(o.cotas||"").split(/[^0-9]+/).map(Number).filter(n=>n>0).map(n=>n/1000),ys=cotas.length?cotas:Array.from({length:o.levels-1},(_,i)=>(i+1)*lh),H=o.montante>0?o.montante/1000:cotas.length?Math.max(...ys)+.7:o.levels*lh;
   const rows=o.kind!=='drivein'&&o.rows===2?[-1,1].map(s=>s*(dp+o.flue/1000)/2):[0];
   for(const z of rows){
