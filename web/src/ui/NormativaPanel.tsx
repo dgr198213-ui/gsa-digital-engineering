@@ -8,15 +8,12 @@ import {
 import {
   getRequiredValidations,
   isValidForUse,
-  type ValidationRecord,
   type LifecycleState,
 } from '../engineering/validationUNE58014'
 import { analyzeStructuralModelEN15512 } from '../engineering/structuralAnalysisEN15512'
 import { buildStructuralModelFromRack } from '../engineering/structuralModel'
 import {
   assessDamageEN15635,
-  generateRatingPlateEN15635,
-  generateRatingPlateContentEN15635,
   DAMAGE_CODES,
   type DamageCode,
 } from '../engineering/damageAssessmentEN15635'
@@ -42,15 +39,14 @@ export default function NormativaPanel({ system, project, setStatus }: Props) {
   const spec = getDefaultSpecification(system)
   const specValidation = validateSpecification(spec)
   const requiredValidations = getRequiredValidations(lifecycleState)
-  const ratingPlate = generateRatingPlateEN15635(system)
   
   const selectedPart = system.parts.find(p => p.id === selectedPartForDamage) ?? system.parts[0]
   const beamLength = selectedPart?.kind === 'beam' ? selectedPart.width : undefined
   const damageAssessment = selectedPart ? assessDamageEN15635(selectedPart, damageMeasurement, damageCode, beamLength) : null
   
-  // Mock validation records for demonstration
-  const mockRecords: ValidationRecord[] = []
-  const validityCheck = isValidForUse(mockRecords, [], new Date().toISOString())
+  // Sin registros reales, el estado es "no evaluado" (auditoría 2027-01-01).
+  const validityCheck = isValidForUse([], [], new Date().toISOString())
+  const validationEvaluated = false
   
   function handleRunAnalysis() {
     setStatus('Ejecutando análisis EN 15512...')
@@ -155,8 +151,10 @@ export default function NormativaPanel({ system, project, setStatus }: Props) {
             <b>Validaciones requerida:</b>
             <ul>{requiredValidations.map(v => <li key={v}>{v}</li>)}</ul>
           </div>
-          <div className={`validation-status ${validityCheck.valid ? 'valid' : 'invalid'}`}>
-            {validityCheck.valid ? '✓ Válido para uso' : `✗ Faltan: ${validityCheck.missingValidations.join(', ')}`}
+          <div className={`validation-status ${validationEvaluated && validityCheck.valid ? 'valid' : 'invalid'}`}>
+            {validationEvaluated
+              ? (validityCheck.valid ? '✓ Válido para uso' : `✗ Faltan: ${validityCheck.missingValidations.join(', ')}`)
+              : 'Estado: NO EVALUADO (sin registros reales de validación e inspección)'}
           </div>
           <p className="hint">
             La emisión de certificados está deshabilitada: no existen registros reales de validación
@@ -238,23 +236,12 @@ export default function NormativaPanel({ system, project, setStatus }: Props) {
 
       {tab === 'placa' && (
         <div className="tab-content">
-          <h4>UNE-EN 15635:2010 — Placa de Caractéristiques</h4>
-          <div className="rating-plate-preview" style={{ border: '2px solid #333', padding: '16px', maxWidth: '350px' }}>
-            <h4 style={{ textAlign: 'center', margin: '0 0 12px 0' }}>PLACA DE CHARACTERISTICAS</h4>
-            <p><b>Sistema:</b> {ratingPlate.systemName}</p>
-            <p><b>Carga máx/palet:</b> {ratingPlate.maxLoadPerPalletKg} kg</p>
-            <p><b>Carga máx/nivel:</b> {ratingPlate.maxLoadPerLevelKg} kg</p>
-            <p><b>Carga máx/módulo:</b> {ratingPlate.maxLoadPerBayKg} kg</p>
-            <p><b>Niveles:</b> {ratingPlate.numberOfLevels}</p>
-            <div style={{ fontSize: '10px', marginTop: '8px', borderTop: '1px solid #ccc', paddingTop: '8px' }}>
-              <b>AVISOS:</b>
-              {ratingPlate.safetyWarnings.slice(0, 3).map((w, i) => <p key={i} style={{ margin: '2px 0' }}>• {w}</p>)}
-            </div>
-            <p style={{ fontSize: '10px', marginTop: '8px' }}>UNE-EN 15635:2010 / NTP 852</p>
-          </div>
-          <button className="btn muted" onClick={() => downloadContent(generateRatingPlateContentEN15635(ratingPlate), `${system.name}-placa.txt`)}>
-            Descargar placa
-          </button>
+          <h4>UNE-EN 15635:2010 — Placa de Características</h4>
+          <p className="hint">
+            La placa solo puede emitirse con la carga máxima admisible verificada
+            por palet (dato del fabricante/proyecto). Sin ese dato no se muestran
+            cifras estimadas: la placa queda <b>no generada</b> hasta aportarlo.
+          </p>
         </div>
       )}
       {tab === 'informe' && (

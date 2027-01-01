@@ -2,8 +2,7 @@ import type { RackSystem, Project } from '../domain/model'
 import { getDefaultSpecification, validateSpecification } from './specificationUNE15629'
 import { analyzeStructuralModelEN15512 } from './structuralAnalysisEN15512'
 import { buildStructuralModelFromRack } from './structuralModel'
-import { generateRatingPlateEN15635, generateRatingPlateContentEN15635 } from './damageAssessmentEN15635'
-import { getRequiredValidations, isValidForUse, type LifecycleState, type ValidationRecord } from './validationUNE58014'
+import { getRequiredValidations, isValidForUse, type LifecycleState } from './validationUNE58014'
 import { NTP852_REQUIREMENTS, BIOMECHANICAL_LIMITS, MANUFACTURER_SPECS } from './damageAssessmentEN15635'
 
 export type ReportSection = {
@@ -128,9 +127,12 @@ export function generateTechnicalReport(
   })
   
   // 4. Validation Status per UNE 58014
+  // Sin registros reales de validación/inspección el estado es
+  // "no evaluado": no debe presentarse un resultado negativo como si
+  // fuera el estado real del equipo (auditoría 2027-01-01).
   const requiredValidations = getRequiredValidations(lifecycleState)
-  const mockRecords: ValidationRecord[] = []
-  const validityCheck = isValidForUse(mockRecords, [], new Date().toISOString())
+  const validityCheck = isValidForUse([], [], new Date().toISOString())
+  const validationEvaluated = false
   
   sections.push({
     title: '4. VALIDACION DEL EQUIPO (UNE 58014:2025)',
@@ -143,7 +145,9 @@ export function generateTechnicalReport(
       ...requiredValidations.map(v => `   - ${v}`),
       '',
       '4.3 ESTADO DE VALIDACION:',
-      `   Valido para uso: ${validityCheck.valid ? 'SI' : 'NO'}`,
+      ...(validationEvaluated
+        ? [`   Valido para uso: ${validityCheck.valid ? 'SI' : 'NO'}`]
+        : ['   Estado: NO EVALUADO (sin registros reales de validación e inspección aportados al informe)']),
       ...validityCheck.missingValidations.map(v => `   - Pendiente: ${v}`),
       ...validityCheck.missingInspections.map(i => `   - Pendiente: ${i}`),
       '',
@@ -154,11 +158,17 @@ export function generateTechnicalReport(
   })
   
   // 5. Rating Plate per EN 15635
-  const plate = generateRatingPlateEN15635(system)
+  // Sin una carga máxima admisible verificada aportada al informe no se
+  // genera una placa con cifras: se indica que falta ese dato.
   sections.push({
     title: '5. PLACA DE CARACTERISTICAS (UNE-EN 15635:2010)',
     standardReference: 'UNE-EN 15635:2010',
-    content: generateRatingPlateContentEN15635(plate),
+    content: [
+      'PLACA DE CARACTERISTICAS: NO GENERADA',
+      '   Falta la carga máxima admisible verificada por palet (dato del',
+      '   fabricante/proyecto). La placa no debe emitirse con valores',
+      '   estimados o típicos; debe generarse desde los datos verificados.',
+    ].join('\n'),
   })
   
   // 6. NTP 852 Safety Requirements
