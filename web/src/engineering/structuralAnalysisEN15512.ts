@@ -251,7 +251,7 @@ export function analyzeStructuralModelEN15512(model: StructuralModel): {
       result: designAxialStress,
       unit: 'MPa',
       utilization: stressUtilization,
-      status: stressUtilization <= 1 ? 'pass' : 'review-required',
+      status: stressUtilization <= 1 ? 'pass' : 'fail',
     })
     
     // Buckling check per EN 15512 section 10.1.3
