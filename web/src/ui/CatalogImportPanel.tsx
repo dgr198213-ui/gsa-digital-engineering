@@ -29,7 +29,7 @@ export default function CatalogImportPanel() {
     setBusy(true)
     setError('')
     try {
-      const imported = importRackLookupWorkbook(await file.arrayBuffer(), file.name)
+      const imported = await importRackLookupWorkbook(await file.arrayBuffer(), file.name)
       const components = imported.rows.map((row, index) => lookupRowToManufacturerComponent(row, index))
       const merged = new Map(catalog.map(component => [component.id, component]))
       components.forEach(component => merged.set(component.id, component))
