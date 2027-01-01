@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createProject } from '../domain/model'
 import { createConventionalRack } from '../domain/rackSystem'
 import { parseProject, serializeProject } from './projectJson'
+import { computeTwinState } from '../geometry/twinState'
 
 describe('RES project persistence', () => {
   it('round-trips an independently editable rack component', () => {
@@ -97,6 +98,39 @@ describe('RES project persistence', () => {
     const project = createProject('Invalid')
     project.entities.push({ id: 'anchor-1', name: 'Anclaje', layerId: 'equipment', type: 'rackComponent', componentKind: 'anchor', bounds: { x: 0, y: 0, width: -10, height: 40 }, thicknessMm: 20 })
     expect(() => parseProject(serializeProject(project))).toThrow('El componente de estantería contiene parámetros no válidos.')
+  })
+
+  it('round-trip preserves twin records (open and repaired damage, inspection) and app/ origin fields', () => {
+    const project = createProject('Twin records')
+    const rack = createConventionalRack({ x: 1000, y: 2000, bayCount: 2, bayWidthMm: 2700, depthMm: 1100, heightMm: 6000, levels: 4, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000, uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: false, appOrigin: { codigo: 'REF-9', fabricante: 'MarcaX', material: 'usado', obra: 'existente' }, beamLevelHeightsMm: [1500, 2900, 5100, 5900] }, 'sys-twin')
+    const beam = rack.parts.find(part => part.kind === 'beam')!
+    const upright = rack.parts.find(part => part.kind === 'upright')!
+    rack.damageObservations = [
+      { id: 'obs-open', partId: beam.id, partSemanticKey: beam.semanticKey, partKind: 'beam', damageCode: 'DF', measurementMm: 12, description: 'Deformación inventada para prueba', inspectorName: 'Inspector A', detectedDate: '2027-01-05', status: 'abierto' },
+      { id: 'obs-fixed', partId: upright.id, partSemanticKey: upright.semanticKey, partKind: 'upright', damageCode: 'DB', measurementMm: 8, description: 'Golpe inventado para prueba', inspectorName: 'Inspector B', detectedDate: '2026-11-02', status: 'reparado', repairedDate: '2026-12-01', repairDescription: 'Enderezado y sustituido (inventado)' },
+    ]
+    rack.inspections = [
+      { id: 'insp-1', systemId: 'sys-twin', inspectionType: 'visual', inspectorName: 'Inspector A', inspectionDate: '2027-01-05', nextInspectionDate: '2027-07-05', findings: ['Sin hallazgos inventados'], status: 'completada' },
+    ]
+    project.entities.push(rack)
+    const now = new Date('2027-01-10T00:00:00Z')
+    const before = computeTwinState(project, now)
+    const imported = parseProject(serializeProject(project))
+    expect(imported).toEqual(project)
+    const sys = imported.entities.find(e => e.type === 'rackSystem')
+    expect(sys?.type).toBe('rackSystem')
+    if (sys?.type !== 'rackSystem') return
+    expect(sys.appOrigin).toEqual({ codigo: 'REF-9', fabricante: 'MarcaX', material: 'usado', obra: 'existente' })
+    expect(sys.beamLevelHeightsMm).toEqual([1500, 2900, 5100, 5900])
+    expect(sys.damageObservations).toHaveLength(2)
+    expect(sys.damageObservations?.find(o => o.id === 'obs-fixed')?.status).toBe('reparado')
+    expect(sys.damageObservations?.find(o => o.id === 'obs-fixed')?.repairedDate).toBe('2026-12-01')
+    expect(sys.inspections).toHaveLength(1)
+    const after = computeTwinState(imported, now)
+    expect(after.totals.openObservations).toBe(before.totals.openObservations)
+    expect(after.totals.openObservations).toBe(1) // solo la abierta; la reparada no cuenta
+    expect(after.bySystem.get('sys-twin')?.worstLevel).toBe(before.bySystem.get('sys-twin')?.worstLevel)
+    expect(after.bySystem.get('sys-twin')?.repairedCount).toBe(1)
   })
 
   it('rejects unknown rack component kinds', () => {
