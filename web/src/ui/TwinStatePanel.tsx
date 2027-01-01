@@ -145,7 +145,7 @@ export default function TwinStatePanel({ system, selectedPartId, onChange, setSt
       {observations.length > 0 && (
         <div className="twin-records">
           <h5>Observaciones ({observations.length})</h5>
-          {observations.map(obs => {
+          {[...observations].sort((a, b) => b.detectedDate.localeCompare(a.detectedDate) || b.id.localeCompare(a.id)).map(obs => {
             const obsPart = system.parts.find(p => p.id === obs.partId)
               ?? system.parts.find(p => p.semanticKey && p.semanticKey === obs.partSemanticKey)
             const level = obsPart && obs.status !== 'reparado'
@@ -154,7 +154,7 @@ export default function TwinStatePanel({ system, selectedPartId, onChange, setSt
             return (
               <div key={obs.id} className="twin-record" style={{ borderLeft: `4px solid ${level ? levelColor(level) : '#94a3b8'}` }}>
                 <b>{obs.partKind}</b> · {obs.damageCode} · {obs.measurementMm} mm · {obs.status}
-                <small>{obs.description} — {obs.inspectorName}, {obs.detectedDate}</small>
+                <small>{obs.description} — {obs.inspectorName}, {obs.detectedDate}{obs.status === 'reparado' ? ` · reparado ${obs.repairedDate ?? 's/f'}` : ''}</small>
                 <div className="twin-record-actions">
                   {obs.status === 'abierto' && <button type="button" className="btn muted" onClick={() => updateObservation(obs.id, { status: 'en-reparacion' })}>En reparación</button>}
                   {obs.status !== 'reparado' && (
@@ -192,7 +192,7 @@ export default function TwinStatePanel({ system, selectedPartId, onChange, setSt
       {inspections.length > 0 && (
         <div className="twin-records">
           <h5>Inspecciones ({inspections.length})</h5>
-          {[...inspections].reverse().map(record => (
+          {[...inspections].sort((a, b) => b.inspectionDate.localeCompare(a.inspectionDate) || b.id.localeCompare(a.id)).map(record => (
             <div key={record.id} className="twin-record">
               <b>{record.inspectionType}</b> · {record.inspectionDate} → próxima {record.nextInspectionDate}
               <small>{record.inspectorName}{record.findings.length ? ` · ${record.findings.join('; ')}` : ' · sin hallazgos'}</small>
