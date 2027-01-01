@@ -149,7 +149,7 @@ type RackConversion =
 function convertRack(o: Record<string, unknown>, warnings: AppImportWarning[]): RackConversion {
   const objectId = str(o.id) || undefined
   const kind = str(o.kind) || 'selective'
-  const name = str(o.name) || 'R'
+  const name = str(o.codigo).trim() || str(o.name).trim() || 'R'
   const rot = normalizeRot(num(o.rot))
 
   // mobile y shelving no tienen equivalente: NO se convierten a otro tipo.
@@ -254,11 +254,27 @@ function convertRack(o: Record<string, unknown>, warnings: AppImportWarning[]): 
         // Dos filas de depth separadas por flue: web/ modela una fila por
         // sistema, así que se importan DOS sistemas desplazados
         // ±(depth+flue)/2 desde el centro, cada uno con su nombre de fila.
-        const rowCenters = [cy - (depth + flue) / 2, cy + (depth + flue) / 2]
-        const systems = rowCenters.map((rowCy, i) => {
-          const input = { ...baseInput(), x: cx, y: rowCy }
+        // El desplazamiento se define en el espacio SIN girar (a lo largo de
+        // Y, la profundidad) y se ROTA con el rack: con rot=90/270 las filas
+        // se separan en X, no en Y. Rotar solo las piezas (finish) sin rotar
+        // el desplazamiento dejaba ambas filas solapadas a distinta Y.
+        const half = (depth + flue) / 2
+        // Mismo sentido que rotateRackParts: rot=90 lleva +Y a -X, así que
+        // la fila de offset -half queda a la izquierda (x menor) del centro.
+        const rotateOffset = (dx: number, dy: number) => {
+          if (rot === 90) return { x: -dy, y: dx }
+          if (rot === 180) return { x: -dx, y: -dy }
+          if (rot === 270) return { x: dy, y: -dx }
+          return { x: dx, y: dy }
+        }
+        const rowCenters = [-half, half].map(offset => {
+          const rotated = rotateOffset(0, offset)
+          return { x: cx + rotated.x, y: cy + rotated.y }
+        })
+        const systems = rowCenters.map((center, i) => {
+          const input = { ...baseInput(), x: cx, y: cy }
           const sys = createConventionalRack(input, `${str(o.id) || 'rack'}:row${i + 1}`)
-          const finished = finish(sys, cx, rowCy)
+          const finished = finish(sys, center.x, center.y)
           finished.name = `${name} · fila ${i + 1}`
           return finished
         })

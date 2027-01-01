@@ -89,8 +89,9 @@ describe('importador app/ -> web/', () => {
     const systems = racks(project)
     expect(systems).toHaveLength(2)
     const [a, b] = systems
-    expect(a.name).toBe('Doble · fila 1')
-    expect(b.name).toBe('Doble · fila 2')
+    // Con codigo presente el nombre sale del codigo, no del name de app/.
+    expect(a.name).toBe('REF-1 · fila 1')
+    expect(b.name).toBe('REF-1 · fila 2')
     // Centros a ±(1100+300)/2 = ±700 del centro (0,0) en web/.
     const cyA = a.bounds.y + a.bounds.height / 2
     const cyB = b.bounds.y + b.bounds.height / 2
@@ -102,6 +103,62 @@ describe('importador app/ -> web/', () => {
     expect(b.appOrigin).toEqual(a.appOrigin)
     // montante = altura del bastidor.
     expect(a.heightMm).toBe(4500)
+  })
+
+  it('fila doble girada (0/90/180/270): la separación va en el eje correcto y sin solape', () => {
+    // depth=1100, flue=100 -> separación entre centros = 1200.
+    // rot 0/180: filas separadas en Y (misma x). rot 90/270: en X (misma y).
+    const mk = (rot: number) => fixture([
+      {
+        id: 'rd', type: 'rack', x: 10000, y: 20000, rot, name: '', kind: 'selective',
+        bays: 2, bayW: 2700, depth: 1100, rows: 2, flue: 100, levels: 3, levelH: 1500,
+        cotas: '', montante: 0, obra: 'nueva', fabricante: '', modelo: '', material: 'nuevo',
+        codigo: 'EST-90', perBay: 2, palletD: 1200,
+      },
+    ])
+    const center = (s: RackSystem) => ({ x: s.bounds.x + s.bounds.width / 2, y: s.bounds.y + s.bounds.height / 2 })
+    const overlaps = (a: RackSystem, b: RackSystem) =>
+      a.bounds.x < b.bounds.x + b.bounds.width && b.bounds.x < a.bounds.x + a.bounds.width &&
+      a.bounds.y < b.bounds.y + b.bounds.height && b.bounds.y < a.bounds.y + a.bounds.height
+
+    for (const rot of [0, 90, 180, 270]) {
+      const systems = racks(convertAppProject(mk(rot)).project)
+      expect(systems).toHaveLength(2)
+      const [a, b] = systems
+      const ca = center(a)
+      const cb = center(b)
+      // El centro del conjunto sigue siendo el centro de app/ (10000, -20000).
+      expect((ca.x + cb.x) / 2).toBeCloseTo(10000)
+      expect((ca.y + cb.y) / 2).toBeCloseTo(-20000)
+      if (rot === 90 || rot === 270) {
+        // Signo según el sentido de giro (mismo que rotateRackParts):
+        // rot=90: fila1 a la derecha; rot=270: fila1 a la izquierda.
+        expect(Math.abs(cb.x - ca.x)).toBeCloseTo(1200)
+        expect(cb.y).toBeCloseTo(ca.y)
+      } else {
+        expect(Math.abs(cb.y - ca.y)).toBeCloseTo(1200)
+        expect(cb.x).toBeCloseTo(ca.x)
+      }
+      expect(overlaps(a, b)).toBe(false)
+      // Nombre desde codigo (no 'R'), con sufijo de fila.
+      expect(a.name).toBe('EST-90 · fila 1')
+      expect(b.name).toBe('EST-90 · fila 2')
+      expect(a.rotationDeg).toBe(rot || undefined)
+    }
+
+    // Caso exacto reportado: rot=90 -> centros en x=9400 y x=10600, misma y.
+    const systems90 = racks(convertAppProject(mk(90)).project)
+    const xs = systems90.map(s => center(s).x).sort((x, y) => x - y)
+    expect(xs[0]).toBeCloseTo(9400)
+    expect(xs[1]).toBeCloseTo(10600)
+    expect(center(systems90[0]).y).toBeCloseTo(center(systems90[1]).y)
+  })
+
+  it('sin codigo usa name; sin ninguno, R', () => {
+    const base = { type: 'rack', x: 0, y: 0, rot: 0, kind: 'selective', bays: 1, bayW: 2700, depth: 1100, rows: 1, flue: 0, levels: 3, levelH: 1500, cotas: '', montante: 0, obra: 'nueva', fabricante: '', modelo: '', material: 'nuevo', perBay: 2, palletD: 1200 }
+    expect(racks(convertAppProject(fixture([{ ...base, id: 'a', name: 'Pasillo 1', codigo: '' }])).project)[0].name).toBe('Pasillo 1')
+    expect(racks(convertAppProject(fixture([{ ...base, id: 'b', name: '', codigo: '' }])).project)[0].name).toBe('R')
+    expect(racks(convertAppProject(fixture([{ ...base, id: 'c', name: 'Pasillo 1', codigo: 'EST-7' }])).project)[0].name).toBe('EST-7')
   })
 
   it('cotas desiguales: se conservan como alturas reales, no se uniforman', () => {
