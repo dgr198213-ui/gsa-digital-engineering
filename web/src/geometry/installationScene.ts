@@ -1,6 +1,8 @@
 import type { Entity, Layer, Project, RackSystem, Vec3 } from '../domain/model'
 import { buildRackAssembly3D } from './assembly3D'
 import type { PartGeometry3D } from './rackPart3D'
+import { computeTwinState, type TwinState } from './twinState'
+import type { DamageLevel } from '../engineering/damageAssessmentEN15635'
 
 /**
  * Renderer-neutral model for the Phase 2 digital-twin scene.
@@ -11,6 +13,10 @@ import type { PartGeometry3D } from './rackPart3D'
  * projected into simple extruded solids so the twin shows the building
  * shell around the racks. All coordinates stay in millimetres; the Three.js
  * view converts them to metres for rendering.
+ *
+ * Fase 3: cada sólido de rack lleva además su estado vivo (nivel de daño
+ * EN 15635 derivado de observaciones reales, u ocupación si es un palé).
+ * Sin observaciones el nivel es null («sin datos»): nunca se inventa.
  */
 export type InstallationSolid = {
   /** Stable key: `${entityId}` or `${entityId}:${partId}` for rack parts. */
@@ -27,6 +33,10 @@ export type InstallationSolid = {
   bounds: { min: Vec3; max: Vec3 }
   /** True when this solid belongs to the currently selected entity. */
   selected: boolean
+  /** Fase 3: nivel de daño abierto de esta pieza (null = sin datos). */
+  damageLevel?: DamageLevel | null
+  /** Fase 3: true si la pieza es un palé en una posición ocupada. */
+  occupied?: boolean
 }
 
 export type InstallationScene = {
@@ -34,6 +44,8 @@ export type InstallationScene = {
   solids: InstallationSolid[]
   rackSystems: Array<{ id: string; name: string; bounds: InstallationSolid['bounds'] }>
   bounds: { min: Vec3; max: Vec3; size: Vec3 }
+  /** Fase 3: estado vivo agregado (daño, ocupación, inspecciones). */
+  twin: TwinState
   stats: {
     entityCount: number
     rackSystemCount: number
@@ -89,9 +101,11 @@ function partSolid(
   offset: Vec3,
   entity: RackSystem,
   selected: boolean,
+  twin: TwinState,
 ): InstallationSolid | null {
   if (!part.solidMesh || part.solidMesh.vertices.length === 0) return null
   const vertices = translateMesh(part.solidMesh.vertices, offset)
+  const partState = twin.byPartKey.get(`${entity.id}:${part.partId}`)
   return {
     key: `${entity.id}:${part.partId}`,
     entityId: entity.id,
@@ -103,6 +117,8 @@ function partSolid(
     triangles: part.solidMesh.triangles,
     bounds: meshBounds(vertices),
     selected,
+    damageLevel: partState?.level ?? null,
+    occupied: part.kind === 'pallet' ? true : undefined,
   }
 }
 
@@ -198,6 +214,7 @@ export function buildInstallationScene(
   const solids: InstallationSolid[] = []
   const rackSystems: InstallationScene['rackSystems'] = []
   let partCount = 0
+  const twin = computeTwinState(project)
 
   for (const entity of project.entities) {
     if (layerVisible.get(entity.layerId) === false) continue
@@ -212,7 +229,7 @@ export function buildInstallationScene(
       const offset: Vec3 = { x: entity.bounds.x, y: entity.bounds.y, z: 0 }
       const before = solids.length
       for (const part of assembly.components) {
-        const solid = partSolid(part, offset, entity, selected)
+        const solid = partSolid(part, offset, entity, selected, twin)
         if (solid) {
           solids.push(solid)
           partCount += 1
@@ -259,6 +276,7 @@ export function buildInstallationScene(
     solids,
     rackSystems,
     bounds,
+    twin,
     stats: {
       entityCount: project.entities.length,
       rackSystemCount: rackSystems.length,

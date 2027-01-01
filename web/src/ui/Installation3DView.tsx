@@ -3,12 +3,16 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Project } from '../domain/model'
 import { buildInstallationScene, type InstallationSolid } from '../geometry/installationScene'
+import { compareTwinStates, computeTwinState, type TwinState } from '../geometry/twinState'
+import { parseProject } from '../persistence/projectJson'
 
 type Props = {
   project: Project
   selectedEntityId: string | null
   onSelectEntity: (id: string | null) => void
 }
+
+export type TwinColorMode = 'estructura' | 'dano' | 'ocupacion' | 'comparacion'
 
 const KIND_COLORS: Record<string, number> = {
   upright: 0x475569,
@@ -30,14 +34,35 @@ const KIND_COLORS: Record<string, number> = {
   zone: 0x22c55e,
   rackBay: 0x94a3b8,
   rackFrame: 0x64748b,
-  // loose rack components reuse the part palette
-  beamComponent: 0x1d4ed8,
 }
 const SELECTED_COLOR = 0xdb2777
+const DAMAGE_COLORS: Record<string, number> = { verde: 0x22c55e, ambar: 0xf59e0b, rojo: 0xef4444 }
+const NO_DATA_COLOR = 0xe2e8f0
+const OCCUPIED_COLOR = 0x0f766e
+const EMPTY_COLOR = 0xe2e8f0
 const MM_TO_M = 0.001
 
-function colorFor(solid: InstallationSolid): number {
+function colorFor(solid: InstallationSolid, mode: TwinColorMode, compareState: TwinState | null, baseState: TwinState): number {
   if (solid.selected) return SELECTED_COLOR
+  if (mode === 'dano') {
+    if (solid.entityType !== 'rackSystem') return KIND_COLORS[solid.kind] ?? 0x64748b
+    return solid.damageLevel ? DAMAGE_COLORS[solid.damageLevel] : NO_DATA_COLOR
+  }
+  if (mode === 'ocupacion') {
+    if (solid.kind !== 'pallet') return KIND_COLORS[solid.kind] ?? 0x64748b
+    return solid.occupied ? OCCUPIED_COLOR : EMPTY_COLOR
+  }
+  if (mode === 'comparacion' && compareState) {
+    if (solid.entityType !== 'rackSystem' || !solid.partId) return KIND_COLORS[solid.kind] ?? 0x64748b
+    const other = compareState.byPartKey.get(`${solid.entityId}:${solid.partId}`)
+    const current = baseState.byPartKey.get(`${solid.entityId}:${solid.partId}`)
+    // Magenta: daño nuevo o agravado en el escenario comparado.
+    // Azul: presente antes y ausente/reparado después. Gris: sin cambio.
+    const rank = (level: string | null | undefined) => level === 'rojo' ? 2 : level === 'ambar' ? 1 : level === 'verde' ? 0 : -1
+    if (rank(other?.level) > rank(current?.level)) return 0xd946ef
+    if (rank(other?.level) < rank(current?.level)) return 0x3b82f6
+    return solid.damageLevel ? DAMAGE_COLORS[solid.damageLevel] : NO_DATA_COLOR
+  }
   if (solid.entityType === 'rackComponent') {
     return solid.kind === 'beam' ? 0x1d4ed8 : 0x64748b
   }
@@ -67,14 +92,40 @@ export default function Installation3DView({ project, selectedEntityId, onSelect
   const mountRef = useRef<HTMLDivElement | null>(null)
   const [frameKey, setFrameKey] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [mode, setMode] = useState<TwinColorMode>('estructura')
+  const [compareState, setCompareState] = useState<TwinState | null>(null)
+  const [compareName, setCompareName] = useState<string | null>(null)
+  const [compareError, setCompareError] = useState<string | null>(null)
   const scene = useMemo(
     () => buildInstallationScene(project, { selectedEntityId }),
     [project, selectedEntityId],
   )
   const sceneRef = useRef(scene)
   sceneRef.current = scene
+  const modeRef = useRef(mode)
+  modeRef.current = mode
+  const compareRef = useRef(compareState)
+  compareRef.current = compareState
   const onSelectRef = useRef(onSelectEntity)
   onSelectRef.current = onSelectEntity
+
+  const comparison = useMemo(
+    () => (compareState ? compareTwinStates(scene.twin, compareState) : null),
+    [scene.twin, compareState],
+  )
+
+  async function loadScenario(file: File | undefined) {
+    if (!file) return
+    setCompareError(null)
+    try {
+      const scenario = parseProject(await file.text())
+      setCompareState(computeTwinState(scenario))
+      setCompareName(scenario.name)
+      setMode('comparacion')
+    } catch (e) {
+      setCompareError(e instanceof Error ? e.message : 'No se pudo cargar el escenario comparado.')
+    }
+  }
 
   useEffect(() => {
     const mount = mountRef.current
@@ -111,15 +162,16 @@ export default function Installation3DView({ project, selectedEntityId, onSelect
     // of draw calls. Each mesh keeps a back-reference to its solids so
     // picking can report the entity under the cursor.
     const current = sceneRef.current
+    const currentMode = modeRef.current
+    const currentCompare = compareRef.current
     const byColor = new Map<number, InstallationSolid[]>()
     for (const solid of current.solids) {
-      const color = colorFor(solid)
+      const color = colorFor(solid, currentMode, currentCompare, current.twin)
       const group = byColor.get(color) ?? []
       group.push(solid)
       byColor.set(color, group)
     }
     const pickMeshes: THREE.Mesh[] = []
-    const solidByMesh = new Map<THREE.Mesh, InstallationSolid>()
     for (const [color, solids] of byColor) {
       const geometries = solids.map(solidGeometry)
       const merged = mergeGeometries(geometries)
@@ -129,9 +181,6 @@ export default function Installation3DView({ project, selectedEntityId, onSelect
       mesh.userData.solids = solids
       threeScene.add(mesh)
       pickMeshes.push(mesh)
-      // Per-solid picking needs the individual meshes for small groups;
-      // for merged groups we approximate by the nearest solid centroid.
-      if (solids.length === 1) solidByMesh.set(mesh, solids[0])
     }
     // Keep individual solids reachable for picking via centroid fallback:
     // attach the flat list to the scene for the click handler.
@@ -249,12 +298,16 @@ export default function Installation3DView({ project, selectedEntityId, onSelect
       renderer.dispose()
       dom.remove()
     }
-    // Rebuild when the project or the selection colouring changes, or when
-    // the user asks to reframe the camera.
+    // Rebuild when the project, the colour mode, the compared scenario or
+    // the selection colouring changes, or when the user asks to reframe.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scene, frameKey])
+  }, [scene, frameKey, mode, compareState])
 
   const hasRacks = scene.stats.rackSystemCount > 0
+  const totals = scene.twin.totals
+  const modeLabel: Record<TwinColorMode, string> = {
+    estructura: 'Estructura', dano: 'Daño EN 15635', ocupacion: 'Ocupación', comparacion: 'Comparación',
+  }
   return (
     <section className="rack-3d-panel installation-3d-panel">
       <div className="rack-3d-toolbar">
@@ -266,22 +319,90 @@ export default function Installation3DView({ project, selectedEntityId, onSelect
           <button type="button" onClick={() => setFrameKey(v => v + 1)}>Encuadrar</button>
         </div>
       </div>
+      <div className="twin-mode-tabs" role="tablist" aria-label="Modo de visualización del gemelo">
+        {(Object.keys(modeLabel) as TwinColorMode[]).map(key => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={mode === key}
+            className={mode === key ? 'active' : ''}
+            disabled={key === 'comparacion' && !compareState}
+            onClick={() => setMode(key)}
+          >
+            {modeLabel[key]}
+          </button>
+        ))}
+        <label className="btn muted twin-compare-load">
+          Comparar con JSON…
+          <input
+            hidden
+            type="file"
+            accept=".json,application/json"
+            onChange={event => { void loadScenario(event.target.files?.[0]); event.target.value = '' }}
+          />
+        </label>
+        {compareState && (
+          <button type="button" onClick={() => { setCompareState(null); setCompareName(null); if (mode === 'comparacion') setMode('estructura') }}>
+            Quitar comparación
+          </button>
+        )}
+      </div>
+      {mode === 'dano' && (
+        <div className="twin-status-strip">
+          <span><i style={{ background: '#ef4444' }} />Rojo: {totals.redParts} pieza(s)</span>
+          <span><i style={{ background: '#f59e0b' }} />Ámbar: {totals.amberParts}</span>
+          <span><i style={{ background: '#22c55e' }} />Verde: {totals.greenParts}</span>
+          <span><i style={{ background: '#e2e8f0' }} />Sin datos: {scene.stats.partCount - totals.redParts - totals.amberParts - totals.greenParts}</span>
+          {totals.overdueInspections > 0 && <span className="twin-overdue">⚠ {totals.overdueInspections} inspección(es) vencida(s)</span>}
+        </div>
+      )}
+      {mode === 'ocupacion' && (
+        <div className="twin-status-strip">
+          <span>Ocupación: <b>{totals.occupiedPositions} / {totals.palletPositions} posiciones</b>
+            {totals.occupancyRatio !== null && <> ({Math.round(totals.occupancyRatio * 100)} %)</>}</span>
+          <span><i style={{ background: '#0f766e' }} />Ocupada</span>
+          <span><i style={{ background: '#e2e8f0' }} />Estructura</span>
+        </div>
+      )}
+      {mode === 'comparacion' && comparison && (
+        <div className="twin-status-strip">
+          <span>Escenario comparado: <b>{compareName ?? 'JSON cargado'}</b></span>
+          <span>Daño abierto: {comparison.totalsA.openObservations} → {comparison.totalsB.openObservations}</span>
+          <span><i style={{ background: '#d946ef' }} />Empeora</span>
+          <span><i style={{ background: '#3b82f6' }} />Mejora / reparado</span>
+          {comparison.systemsOnlyInB.length > 0 && <span>Sistemas nuevos: {comparison.systemsOnlyInB.length}</span>}
+        </div>
+      )}
+      {compareError && <p className="hint twin-compare-error">No se pudo cargar el escenario: {compareError}</p>}
       {error
         ? <div className="empty-3d">{error}</div>
         : hasRacks || scene.solids.length > 0
           ? <div ref={mountRef} className="installation-3d-canvas" aria-label="Escena tridimensional de la instalación completa" />
           : <div className="empty-3d">Añade o selecciona un sistema para visualizar la instalación en 3D.</div>}
       <div className="rack-3d-legend">
-        <span><i style={{ background: '#475569' }} />Montante</span>
-        <span><i style={{ background: '#1d4ed8' }} />Larguero</span>
-        <span><i style={{ background: '#64748b' }} />Diagonal</span>
-        <span><i style={{ background: '#cbd5e1' }} />Palé</span>
-        <span><i style={{ background: '#9aa4b2' }} />Edificio</span>
+        {mode === 'dano' || mode === 'comparacion' ? <>
+          <span><i style={{ background: '#ef4444' }} />Rojo</span>
+          <span><i style={{ background: '#f59e0b' }} />Ámbar</span>
+          <span><i style={{ background: '#22c55e' }} />Verde</span>
+          <span><i style={{ background: '#e2e8f0' }} />Sin datos</span>
+        </> : mode === 'ocupacion' ? <>
+          <span><i style={{ background: '#0f766e' }} />Palé</span>
+          <span><i style={{ background: '#475569' }} />Montante</span>
+          <span><i style={{ background: '#1d4ed8' }} />Larguero</span>
+        </> : <>
+          <span><i style={{ background: '#475569' }} />Montante</span>
+          <span><i style={{ background: '#1d4ed8' }} />Larguero</span>
+          <span><i style={{ background: '#64748b' }} />Diagonal</span>
+          <span><i style={{ background: '#cbd5e1' }} />Palé</span>
+          <span><i style={{ background: '#9aa4b2' }} />Edificio</span>
+        </>}
         <span><i style={{ background: '#db2777' }} />Seleccionado</span>
       </div>
       <small>
-        Gemelo digital (fase 2): arrastra para girar, rueda para zoom, clic para seleccionar un sistema.
-        Geometría triangulada procedente del modelo paramétrico; no es B-Rep ni detalle certificado de fabricante.
+        Gemelo digital (fase 3): el color refleja SOLO datos reales registrados en el proyecto
+        (observaciones de daño e inspecciones). Gris = sin datos, nunca «sin daño».
+        Arrastra para girar, rueda para zoom, clic para seleccionar.
       </small>
     </section>
   )
