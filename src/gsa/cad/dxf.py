@@ -9,6 +9,13 @@ from ezdxf import bbox
 from gsa.cad.contracts import CadExportRequest, DxfInspectResponse
 
 MAX_DXF_BYTES = 10 * 1024 * 1024
+# Base64 expands data by ~4/3; reject oversized payloads BEFORE decoding so a
+# huge string cannot consume memory first and be measured afterwards.
+MAX_DXF_BASE64_CHARS = (MAX_DXF_BYTES * 4 // 3) + 4
+# Total point budget for an export request, in addition to per-entity caps in
+# the Pydantic contracts (50k entities x 10k points would otherwise admit
+# ~500M points and be built entirely in memory).
+MAX_TOTAL_POINTS = 200_000
 _UNIT_NAMES = {
     0: "unitless / unspecified",
     1: "inches",
@@ -28,6 +35,10 @@ class DxfInputError(ValueError):
 
 
 def inspect_dxf_base64(content_base64: str) -> DxfInspectResponse:
+    if len(content_base64) > MAX_DXF_BASE64_CHARS:
+        raise DxfInputError(
+            "El contenido supera el límite de 10 MiB (comprobado antes de decodificar)."
+        )
     try:
         raw = base64.b64decode(content_base64, validate=True)
     except (binascii.Error, ValueError) as exc:
@@ -80,6 +91,11 @@ def inspect_dxf_base64(content_base64: str) -> DxfInspectResponse:
 
 
 def export_dxf(request: CadExportRequest) -> bytes:
+    total_points = sum(len(entity.points) for entity in request.entities)
+    if total_points > MAX_TOTAL_POINTS:
+        raise DxfInputError(
+            f"La solicitud supera el máximo de {MAX_TOTAL_POINTS} puntos en total."
+        )
     document = ezdxf.new("R2000")
     document.header["$INSUNITS"] = 4
     document.header["$MEASUREMENT"] = 1
