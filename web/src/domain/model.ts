@@ -69,6 +69,19 @@ export type InspectionRecordLite = {
   findings: string[]
   status: 'completada' | 'pendiente'
 }
+/**
+ * Procedencia de un sistema importado desde app/ (warehouse-cad).
+ * Conserva los datos declarados en el plano de origen tal cual: son datos
+ * del sistema, no una capacidad calculada. Nunca se rellena con valores
+ * inventados: si app/ no los trae, el campo no existe.
+ */
+export type AppOriginData = {
+  codigo?: string
+  fabricante?: string
+  modelo?: string
+  material?: 'nuevo' | 'usado'
+  obra?: 'nueva' | 'existente' | 'sustituir'
+}
 export type RackSystem = Base & {
   type: 'rackSystem'
   typology?: 'conventional' | 'cantilever' | 'drive-in' | 'push-back' | 'pallet-live' | 'mezzanine'
@@ -78,6 +91,20 @@ export type RackSystem = Base & {
   /** Fase 3: observaciones reales de daño e inspecciones del gemelo vivo. */
   damageObservations?: DamageObservation[]
   inspections?: InspectionRecordLite[]
+  /** Datos de procedencia cuando el sistema viene de un plano de app/. */
+  appOrigin?: AppOriginData
+  /**
+   * Cotas reales de larguero (mm desde el suelo) importadas de app/, en orden.
+   * Si existen, las fábricas colocan los largueros en estas alturas en vez de
+   * repartirlas uniformemente; nunca se sustituyen en silencio.
+   */
+  beamLevelHeightsMm?: number[]
+  /**
+   * Giro del sistema en planta (solo 0/90/180/270), usado al importar racks
+   * girados desde app/. Las piezas se guardan ya giradas; este campo permite
+   * que la regeneración reaplique el mismo giro.
+   */
+  rotationDeg?: number
   bounds: Rect & { width: number; height: number }
   bayCount: number
   bayWidthMm: number

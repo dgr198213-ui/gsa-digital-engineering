@@ -16,6 +16,7 @@ import { loadPdfUnderlay, type Underlay } from './pdfUnderlay'
 import { emptyProjectHistory, recordProjectChange, redoProjectChange, undoProjectChange } from '../domain/projectHistory'
 import { buildPartSchedule, partScheduleToCsv } from '../domain/partSchedule'
 import { parseProject, serializeProject } from '../persistence/projectJson'
+import { convertAppProject, carryOverTwinRecords, countTwinRecords, isAppProject } from '../persistence/appProjectImport'
 import CatalogImportPanel from './CatalogImportPanel'
 import RackGeneratorPanel from './RackGeneratorPanel'
 import DistributionPanel from './DistributionPanel'
@@ -393,9 +394,40 @@ export default function App() {
   async function importProject(file?: File) {
     if (!file) return
     try {
-      const imported = parseProject(await file.text())
-      setProject(imported); setHistory(emptyProjectHistory()); setProjectName(imported.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
-      setStatus(`Proyecto importado: ${imported.name}`)
+      const text = await file.text()
+      let raw: unknown = null
+      try { raw = JSON.parse(text) } catch { raw = null }
+      const existingRecords = countTwinRecords(project)
+      if (raw && isAppProject(raw)) {
+        // Proyecto de app/ (warehouse-cad): se lee sin modificar app/.
+        const result = convertAppProject(raw)
+        const carried = existingRecords ? carryOverTwinRecords(result.project, project) : null
+        const orphanNote = carried && carried.orphanedSystems.length
+          ? ` Ojo: ${carried.orphanedSystems.length} sistema(s) del proyecto actual no están en este plano y sus registros NO se han trasladado (${carried.orphanedSystems.map(o => o.name).join(', ')}).`
+          : ''
+        const orphanObsNote = carried && carried.orphanedObservations
+          ? ` ${carried.orphanedObservations} observación(es) quedan en el historial sin pieza en el plano nuevo (ya no se pintan en 3D, pero no se borran).`
+          : ''
+        if (existingRecords && !window.confirm(`El proyecto actual tiene ${existingRecords} registro(s) del gemelo (observaciones e inspecciones). Al importar el plano de app/ se intentarán trasladar a los sistemas emparejados; los que no tengan correspondencia se perderán al reemplazar.${orphanNote}${orphanObsNote} ¿Continuar?`)) {
+          if (fileRef.current) fileRef.current.value = ''
+          return
+        }
+        const imported = carried ? carried.project : result.project
+        setProject(imported); setHistory(emptyProjectHistory()); setProjectName(imported.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+        const warnNote = result.warnings.length ? ` Avisos: ${result.warnings.map(w => w.message).join(' ')}` : ''
+        setStatus(`Proyecto de app/ importado: ${imported.name} (${result.converted} convertido(s), ${result.skipped} omitido(s)).${carried ? ' Registros del gemelo trasladados a los sistemas emparejados.' : ''}${orphanNote}${orphanObsNote}${warnNote}`)
+        if (result.warnings.length > 2) {
+          window.alert(`Proyecto de app/ importado con ${result.warnings.length} avisos:\n\n${result.warnings.map(w => '• ' + w.message).join('\n')}`)
+        }
+      } else {
+        if (existingRecords && !window.confirm(`El proyecto actual tiene ${existingRecords} registro(s) del gemelo (observaciones e inspecciones). Importar este archivo reemplazará el proyecto y esos registros se perderán. ¿Continuar?`)) {
+          if (fileRef.current) fileRef.current.value = ''
+          return
+        }
+        const imported = parseProject(text)
+        setProject(imported); setHistory(emptyProjectHistory()); setProjectName(imported.name); setSelectedId(null); setSelectedIds([]); setSelectedPartId(null)
+        setStatus(`Proyecto importado: ${imported.name}`)
+      }
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'No se pudo importar el archivo')
     }

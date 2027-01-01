@@ -57,6 +57,9 @@ export function parseProject(raw: string): Project {
         const override = entry as Record<string, unknown>
         return typeof override.semanticKey === 'string' && Boolean(override.semanticKey) && Boolean(override.patch) && typeof override.patch === 'object' && !Array.isArray(override.patch)
       }))) throw new Error('El sistema contiene personalizaciones paramétricas no válidas.')
+      if (item.appOrigin !== undefined && (!item.appOrigin || typeof item.appOrigin !== 'object' || Array.isArray(item.appOrigin))) { throw new Error('El sistema contiene datos de procedencia no válidos.') }
+      if (item.beamLevelHeightsMm !== undefined && (!Array.isArray(item.beamLevelHeightsMm) || !(item.beamLevelHeightsMm as unknown[]).every((v: unknown) => isFiniteNumber(v) && (v as number) > 0))) { throw new Error('El sistema contiene cotas de larguero no válidas.') }
+      if (item.rotationDeg !== undefined && (!isFiniteNumber(item.rotationDeg) || ![0, 90, 180, 270].includes(((item.rotationDeg as number) % 360 + 360) % 360))) { throw new Error('El sistema contiene una rotación no válida.') }
       if (item.suppressedPartKeys !== undefined && (!Array.isArray(item.suppressedPartKeys) || !item.suppressedPartKeys.every((key: unknown) => typeof key === 'string' && key.length > 0))) {
         throw new Error('El sistema contiene identificadores de piezas suprimidas no válidos.')
       }

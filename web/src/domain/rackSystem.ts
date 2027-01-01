@@ -3,6 +3,65 @@ import { createFrameBracing, createHorizontalBracing } from '../geometry/rackFra
 
 export type RackInput = Omit<RackSystem, 'id' | 'name' | 'layerId' | 'type' | 'bounds' | 'parts' | 'partOverrides' | 'suppressedPartKeys'> & { x: number; y: number }
 
+/**
+ * Alturas (z, mm) de los niveles de larguero. Si el sistema trae cotas reales
+ * importadas de app/ (`beamLevelHeightsMm`), se usan tal cual —nunca se
+ * sustituyen por un reparto uniforme en silencio—; en caso contrario se
+ * mantiene el reparto uniforme histórico.
+ */
+export function beamLevelZ(input: RackInput, level: number): number {
+  const heights = input.beamLevelHeightsMm
+  if (heights && level < heights.length) return heights[level]
+  return (level + 1) * input.heightMm / (input.levels + 1)
+}
+
+/**
+ * Gira las piezas de un sistema ya generado en múltiplos de 90° alrededor del
+ * centro de sus bounds SIN girar. Las piezas de entrada son locales (origen en
+ * `bounds.x/y`); la rotación se calcula en coordenadas de mundo y el resultado
+ * se renormaliza como local respecto a los bounds girados, de modo que
+ * `bounds.x + part.x` sigue siendo la posición en planta. Solo se usa al
+ * importar racks girados desde app/ y en la regeneración (idempotente).
+ */
+export function rotateRackParts(parts: RackPart[], rotationDeg: number, bounds: RackSystem['bounds']): RackPart[] {
+  const rot = ((rotationDeg % 360) + 360) % 360
+  if (!rot) return parts
+  const cx = bounds.x + bounds.width / 2
+  const cy = bounds.y + bounds.height / 2
+  const swap = rot === 90 || rot === 270
+  const newBounds = rotatedBounds(bounds, rot)
+  const rotatePoint = (px: number, py: number) => {
+    if (rot === 90) return { x: cx + (py - cy), y: cy - (px - cx) }
+    if (rot === 180) return { x: 2 * cx - px, y: 2 * cy - py }
+    return { x: cx - (py - cy), y: cy + (px - cx) }
+  }
+  return parts.map(part => {
+    // Centro de la pieza en mundo -> giro -> local respecto a bounds girados.
+    const wc = rotatePoint(bounds.x + part.x + part.width / 2, bounds.y + part.y + part.depth / 2)
+    const width = swap ? part.depth : part.width
+    const depth = swap ? part.width : part.depth
+    const next: RackPart = { ...part, x: wc.x - newBounds.x - width / 2, y: wc.y - newBounds.y - depth / 2, width, depth }
+    if (part.axis) {
+      const mapPoint = (p: { x: number; y: number; z: number }) => {
+        const w = rotatePoint(bounds.x + p.x, bounds.y + p.y)
+        return { x: w.x - newBounds.x, y: w.y - newBounds.y, z: p.z }
+      }
+      next.axis = { start: mapPoint(part.axis.start), end: mapPoint(part.axis.end) }
+    }
+    return next
+  })
+}
+
+export function rotatedBounds(bounds: RackSystem['bounds'], rotationDeg: number): RackSystem['bounds'] {
+  const rot = ((rotationDeg % 360) + 360) % 360
+  if (rot === 90 || rot === 270) {
+    const cx = bounds.x + bounds.width / 2
+    const cy = bounds.y + bounds.height / 2
+    return { x: cx - bounds.height / 2, y: cy - bounds.width / 2, width: bounds.height, height: bounds.width }
+  }
+  return bounds
+}
+
 function makeParts(input: RackInput): RackPart[] {
   const parts: RackPart[] = []
   const add = (semanticKey: string, kind: RackPart['kind'], name: string, x: number, y: number, z: number, width: number, depth: number, height: number, sectionProfile?: RackPart['sectionProfile']) => {
@@ -72,7 +131,7 @@ function makeParts(input: RackInput): RackPart[] {
   for (let bay = 0; bay < bayCount; bay++) {
     const x = bay * bayWidthMm + post / 2, width = bayWidthMm - post
     for (let level = 0; level < levels; level++) {
-      const z = (level + 1) * heightMm / (levels + 1)
+      const z = beamLevelZ(input, level)
       for (const side of ['front', 'rear'] as const) {
         add(`bay:${bay + 1}:level:${level + 1}:beam:${side}`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x, side === 'front' ? frontY + (post - beamDepth) / 2 : (post - beamDepth) / 2, z, width, beamDepth, beamHeight, beamSection)
       }
@@ -162,7 +221,7 @@ function makeCantileverParts(input: RackInput): RackPart[] {
   for (let col = 0; col < columnCount; col++) {
     const x = col * columnSpacingMm
     for (let level = 0; level < levels; level++) {
-      const z = (level + 1) * heightMm / (levels + 1)
+      const z = beamLevelZ(input, level)
       for (const [side, y] of [['front', depthMm - post], ['rear', 0]] as const) {
         for (let arm = 0; arm < armCount; arm++) {
           const armY = side === 'front' ? y + post + arm * (armLengthMm / armCount) : y - post - (arm + 1) * (armLengthMm / armCount)
@@ -211,7 +270,7 @@ function makeDriveInParts(input: RackInput): RackPart[] {
       add(`bay:${bay + 1}:guide-rail:${railY}`, 'horizontal', `Guía drive-in vano ${bay + 1}`, x, railY, 0, width, 40, 20, railSection)
     }
     for (let level = 0; level < levels; level++) {
-      const z = (level + 1) * heightMm / (levels + 1)
+      const z = beamLevelZ(input, level)
       // Only rear beam (drive-in has no front beam for forklift access)
       add(`bay:${bay + 1}:level:${level + 1}:beam:rear`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} fondo`, x, (post - beamDepth) / 2, z, width, beamDepth, beamHeight, beamSection)
       // Pallets stored deeper in the bay
@@ -254,7 +313,7 @@ function makePushBackParts(input: RackInput): RackPart[] {
   for (let bay = 0; bay < bayCount; bay++) {
     const x = bay * bayWidthMm + post / 2, width = bayWidthMm - post
     for (let level = 0; level < levels; level++) {
-      const z = (level + 1) * heightMm / (levels + 1)
+      const z = beamLevelZ(input, level)
       // Front and rear beams
       for (const side of ['front', 'rear'] as const) {
         add(`bay:${bay + 1}:level:${level + 1}:beam:${side}`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} ${side === 'front' ? 'frente' : 'fondo'}`, x, side === 'front' ? depthMm - post + (post - beamDepth) / 2 : (post - beamDepth) / 2, z, width, beamDepth, beamHeight, beamSection)
@@ -307,8 +366,8 @@ function makePalletLiveParts(input: RackInput): RackPart[] {
   for (let bay = 0; bay < bayCount; bay++) {
     const x = bay * bayWidthMm + post / 2, width = bayWidthMm - post
     for (let level = 0; level < levels; level++) {
-      const zFront = (level + 1) * heightMm / (levels + 1) + slopeDrop
-      const zRear = (level + 1) * heightMm / (levels + 1)
+      const zFront = beamLevelZ(input, level) + slopeDrop
+      const zRear = beamLevelZ(input, level)
       // Front and rear beams at different heights (inclined)
       add(`bay:${bay + 1}:level:${level + 1}:beam:front`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} frente`, x, depthMm - post + (post - beamDepth) / 2, zFront, width, beamDepth, beamHeight, beamSection)
       add(`bay:${bay + 1}:level:${level + 1}:beam:rear`, 'beam', `Larguero vano ${bay + 1} nivel ${level + 1} fondo`, x, (post - beamDepth) / 2, zRear, width, beamDepth, beamHeight, beamSection)
@@ -609,6 +668,7 @@ export function createConventionalRack(input: RackInput, id: string): RackSystem
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
     partOverrides: [], suppressedPartKeys: [], parts: makeParts(input),
+    ...( input.appOrigin ? { appOrigin: input.appOrigin } : {} ), ...( input.beamLevelHeightsMm ? { beamLevelHeightsMm: [...input.beamLevelHeightsMm] } : {} ), ...( input.rotationDeg ? { rotationDeg: input.rotationDeg } : {} ),
   }
 }
 
@@ -627,6 +687,7 @@ export function createCantileverRack(input: RackInput, id: string): RackSystem {
     uprightWidthMm: input.uprightWidthMm, bracePanels: 0, includeAnchors: input.includeAnchors, includeProtectors: false,
     armCount: input.armCount ?? 2, armLengthMm, columnCount, columnSpacingMm,
     partOverrides: [], suppressedPartKeys: [], parts: makeCantileverParts(input),
+    ...( input.appOrigin ? { appOrigin: input.appOrigin } : {} ), ...( input.beamLevelHeightsMm ? { beamLevelHeightsMm: [...input.beamLevelHeightsMm] } : {} ), ...( input.rotationDeg ? { rotationDeg: input.rotationDeg } : {} ),
   }
 }
 
@@ -639,6 +700,7 @@ export function createDriveInRack(input: RackInput, id: string): RackSystem {
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
     partOverrides: [], suppressedPartKeys: [], parts: makeDriveInParts(input),
+    ...( input.appOrigin ? { appOrigin: input.appOrigin } : {} ), ...( input.beamLevelHeightsMm ? { beamLevelHeightsMm: [...input.beamLevelHeightsMm] } : {} ), ...( input.rotationDeg ? { rotationDeg: input.rotationDeg } : {} ),
   }
 }
 
@@ -651,6 +713,7 @@ export function createPushBackRack(input: RackInput, id: string): RackSystem {
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
     partOverrides: [], suppressedPartKeys: [], parts: makePushBackParts(input),
+    ...( input.appOrigin ? { appOrigin: input.appOrigin } : {} ), ...( input.beamLevelHeightsMm ? { beamLevelHeightsMm: [...input.beamLevelHeightsMm] } : {} ), ...( input.rotationDeg ? { rotationDeg: input.rotationDeg } : {} ),
   }
 }
 
@@ -663,6 +726,7 @@ export function createPalletLiveRack(input: RackInput, id: string): RackSystem {
     levels: input.levels, palletsPerLevel: input.palletsPerLevel, palletWidthMm: input.palletWidthMm, palletDepthMm: input.palletDepthMm,
     uprightWidthMm: input.uprightWidthMm, bracePanels: input.bracePanels, includeAnchors: input.includeAnchors, includeProtectors: input.includeProtectors,
     partOverrides: [], suppressedPartKeys: [], parts: makePalletLiveParts(input),
+    ...( input.appOrigin ? { appOrigin: input.appOrigin } : {} ), ...( input.beamLevelHeightsMm ? { beamLevelHeightsMm: [...input.beamLevelHeightsMm] } : {} ), ...( input.rotationDeg ? { rotationDeg: input.rotationDeg } : {} ),
   }
 }
 
@@ -696,18 +760,24 @@ export function createMezzanineRack(input: RackInput, id: string): RackSystem {
     railingHeightMm: normalized.railingHeightMm, includeStair: normalized.includeStair,
     stairWidthMm: normalized.stairWidthMm, stairRunMm: normalized.stairRunMm,
     partOverrides: [], suppressedPartKeys: [], parts: makeMezzanineParts(normalized),
+    ...( normalized.appOrigin ? { appOrigin: normalized.appOrigin } : {} ), ...( normalized.beamLevelHeightsMm ? { beamLevelHeightsMm: [...normalized.beamLevelHeightsMm] } : {} ), ...( normalized.rotationDeg ? { rotationDeg: normalized.rotationDeg } : {} ),
   }
 }
 
 export function regenerateRackSystem(system: RackSystem): RackSystem {
   const post = Math.max(70, system.uprightWidthMm)
+  // En sistemas girados (rotationDeg) bounds ya está girado: se recupera la
+  // envolvente sin girar (mismo centro) antes de derivar el origen de la
+  // fábrica, para que regenerar no desplace el sistema.
+  const rotationDeg = system.rotationDeg ?? 0
+  const unrotatedBounds = rotationDeg ? rotatedBounds(system.bounds, rotationDeg) : system.bounds
   // bounds stores the outer extent (origin minus half an upright), not the generator origin.
   const input = {
     ...system,
-    x: system.bounds.x + post / 2,
+    x: unrotatedBounds.x + post / 2,
     y: system.typology === 'cantilever'
-      ? system.bounds.y + post + (system.armLengthMm ?? 1200)
-      : system.bounds.y + post / 2,
+      ? unrotatedBounds.y + post + (system.armLengthMm ?? 1200)
+      : unrotatedBounds.y + post / 2,
   }
   const typology = system.typology ?? 'conventional'
   let generated: RackPart[]
@@ -725,7 +795,11 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
     if (!overrides.some(item => item.semanticKey === candidate.semanticKey)) overrides.push(candidate)
   }
   const suppressed = new Set(system.suppressedPartKeys ?? [])
-  const parts = applyPartOverrides(generated.filter(part => !part.semanticKey || !suppressed.has(part.semanticKey)), overrides)
+  const baseParts = applyPartOverrides(generated.filter(part => !part.semanticKey || !suppressed.has(part.semanticKey)), overrides)
+  // Sistemas importados girados (app/): las piezas se guardan ya giradas y la
+  // regeneración reaplica el mismo giro sobre la geometría sin girar.
+  const rotation = rotationDeg
+  const parts = rotation ? rotateRackParts(baseParts, rotation, unrotatedBounds) : baseParts
   if (typology === 'cantilever') {
     const columnCount = system.columnCount ?? 3
     const columnSpacingMm = system.columnSpacingMm ?? 2000
@@ -733,7 +807,7 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
     const totalWidth = (columnCount - 1) * columnSpacingMm + post
     return {
       ...system,
-      bounds: { ...system.bounds, width: totalWidth, height: system.depthMm + post + armLengthMm * 2 },
+      bounds: rotatedBounds({ ...unrotatedBounds, width: totalWidth, height: system.depthMm + post + armLengthMm * 2 }, rotation),
       partOverrides: overrides,
       suppressedPartKeys: [...suppressed],
       parts,
@@ -744,7 +818,7 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
     const stairRun = system.includeStair ? (system.stairRunMm ?? 3000) : 0
     return {
       ...system,
-      bounds: { ...system.bounds, width: system.bayCount * system.bayWidthMm + mezzaninePost, height: system.depthMm + mezzaninePost + stairRun },
+      bounds: rotatedBounds({ ...unrotatedBounds, width: system.bayCount * system.bayWidthMm + mezzaninePost, height: system.depthMm + post + stairRun }, rotation),
       partOverrides: overrides,
       suppressedPartKeys: [...suppressed],
       parts,
@@ -752,7 +826,7 @@ export function regenerateRackSystem(system: RackSystem): RackSystem {
   }
   return {
     ...system,
-    bounds: { ...system.bounds, width: system.bayCount * system.bayWidthMm + post, height: system.depthMm + post },
+    bounds: rotatedBounds({ ...unrotatedBounds, width: system.bayCount * system.bayWidthMm + post, height: system.depthMm + post }, rotation),
     partOverrides: overrides,
     suppressedPartKeys: [...suppressed],
     parts,
