@@ -1,0 +1,33 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Toma de datos</title>
+<style>body{margin:0 auto;max-width:520px;padding:12px;font:16px system-ui}label{display:block;margin:8px 0}input,select,button{display:block;width:100%;box-sizing:border-box;font-size:18px;padding:10px;margin-top:2px}button{background:#0f766e;color:#fff;border:0;border-radius:8px}nav a{margin-right:14px}</style>
+<nav><a href="index.html">← Plano</a><a href="informe.html">Informe</a></nav><h2>Toma de datos</h2>
+<form id="f">
+<label>Referencia (pasillo o zona)<input name="codigo"></label>
+<label>Intervención<select name="obra"><option value="nueva">Obra nueva</option><option value="existente">Ya montada</option><option value="sustituir">Sustituir completa</option></select></label>
+<label>Fabricante<input name="fabricante"></label><label>Modelo / sistema<input name="modelo"></label>
+<label>Material<select name="material"><option value="nuevo">Nuevo</option><option value="usado">Segunda mano</option></select></label>
+<label>Módulos<input name="bays" type="number" min="1" max="200" required></label>
+<label>Ancho de módulo, largo de larguero (mm)<input name="bayW" type="number" min="500" value="2700" required></label>
+<label>Fondo de bastidor (mm)<input name="depth" type="number" min="200" value="1100" required></label>
+<label>Altura de bastidor (mm)<input name="montante" type="number" min="500" required></label>
+<label>Cotas de largueros desde el suelo (mm)<input name="cotas" inputmode="text" placeholder="1800 3100 4400" required></label>
+<label>Palés por módulo y nivel<input name="perBay" type="number" min="1" max="12" value="3" required></label>
+<label>Filas iguales<input name="n" type="number" min="1" max="50" value="1" required></label>
+<label>Pasillo entre filas (mm)<input name="aisle" type="number" min="0" value="3000" required></label>
+<button>Añadir al plano</button></form><p id="m" role="status"></p>
+<script>
+'use strict';
+const f=document.getElementById('f'),m=document.getElementById('m'),KEY='warehouse-cad:autosave';
+f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));
+ const cot=d.cotas.split(/[^0-9]+/).filter(Boolean).map(Number);
+ if(!cot.length||Math.max(...cot)>+d.montante){m.textContent='Revisa las cotas: ninguna puede superar la altura del bastidor.';return}
+ try{let p=JSON.parse(localStorage.getItem(KEY));
+  if(!p||p.name==='Almacén de demostración')p={app:'warehouse-cad',version:1,name:'Toma de datos',units:'metric',objects:[]};
+  let y=p.objects.filter(o=>o.type==='rack').reduce((a,o)=>Math.max(a,o.y+o.depth/2+ +d.aisle),0);
+  for(let i=1;i<=+d.n;i++){const ref=d.codigo+(+d.n>1?'-'+i:'');
+   p.objects.push({type:'rack',kind:'selective',name:ref||'R'+(p.objects.length+1),codigo:ref,obra:d.obra,fabricante:d.fabricante,modelo:d.modelo,material:d.material,
+    x:d.bays*d.bayW/2,y:y+d.depth/2,rot:0,bays:+d.bays,bayW:+d.bayW,depth:+d.depth,rows:1,levels:cot.length+1,cotas:cot.join(','),montante:+d.montante,perBay:+d.perBay});
+   y+=+d.depth+ +d.aisle}
+  localStorage.setItem(KEY,JSON.stringify(p));m.textContent='Añadido: '+d.n+' fila(s). Total en el plano: '+p.objects.filter(o=>o.type==='rack').length+'.';f.codigo.value='';
+ }catch(_){m.textContent='No se pudo guardar en este navegador.'}};
+</script>

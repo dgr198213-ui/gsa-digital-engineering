@@ -1,0 +1,32 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Informe de instalación</title>
+<style>body{margin:0;padding:12px;font:13px system-ui;color:#111;background:#fff}nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}button{font-size:16px;padding:8px}input,textarea{font:inherit;border:0;border-bottom:1px solid #999;width:100%}section{margin-top:16px}.w{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border:1px solid #555;padding:3px 6px;text-align:left}svg{width:100%;max-height:150mm;display:block}@page{size:A4 landscape;margin:10mm}@media print{nav{display:none}body{padding:0}.p{break-before:page}}</style>
+<nav><a href="index.html">← Plano</a><a href="toma.html">Toma de datos</a><button onclick="print()">Imprimir / PDF</button></nav>
+<section><h1>Informe de instalación de almacenaje</h1><table id="d"></table></section><div id="v"></div>
+<script src="js/lamina.js"></script><script src="js/piezas.js"></script>
+<script>
+'use strict';
+let p={objects:[]};try{p=JSON.parse(localStorage.getItem('warehouse-cad:autosave'))||p}catch(_){}
+const racks=p.objects.filter(o=>o.type==='rack'),walls=p.objects.filter(o=>o.type==='wall');
+let saved={};try{saved=JSON.parse(localStorage.getItem('gsa-informe'))||{}}catch(_){}
+document.getElementById('d').innerHTML=['Cliente','Dirección','Referencia','Técnico','Fecha','Observaciones'].map(k=>`<tr><th>${k}</th><td><input data-k="${k}" value="${esc(saved[k]??(k==='Fecha'?new Date().toLocaleDateString('es-ES'):''))}"></td></tr>`).join('');
+document.getElementById('d').oninput=e=>{saved[e.target.dataset.k]=e.target.value;try{localStorage.setItem('gsa-informe',JSON.stringify(saved))}catch(_){}};
+const table=(h,rows)=>`<div class="w"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function planta(){const pts=[];let s='';
+ for(const w of walls){pts.push([w.x1,w.y1],[w.x2,w.y2]);s+=`<line x1="${w.x1}" y1="${w.y1}" x2="${w.x2}" y2="${w.y2}" stroke="#333" stroke-width="${w.thick||200}"/>`}
+ for(const o of racks){const L=o.bays*o.bayW,D=o.rows===2?o.depth*2+(o.flue||0):o.depth,r=Math.hypot(L,D)/2;pts.push([o.x-(o.rot%180?D:L)/2,o.y-(o.rot%180?L:D)/2],[o.x+(o.rot%180?D:L)/2,o.y+(o.rot%180?L:D)/2]);
+  s+=`<g transform="translate(${o.x} ${o.y}) rotate(${o.rot||0})"><rect x="${-L/2}" y="${-D/2}" width="${L}" height="${D}" fill="${o.obra==='existente'?'#ddd':'#dbeafe'}" stroke="#1d4ed8" stroke-width="60"/>`;
+  for(let i=1;i<o.bays;i++)s+=`<line x1="${-L/2+i*o.bayW}" x2="${-L/2+i*o.bayW}" y1="${-D/2}" y2="${D/2}" stroke="#1d4ed8" stroke-width="40"/>`;
+  s+=`<text text-anchor="middle" y="200" font-size="550">${esc(o.codigo||o.name||'')} · ${L}×${D}</text></g>`}
+ const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]),x=Math.min(...xs)-800,y=Math.min(...ys)-800;
+ return `<svg viewBox="${x} ${y} ${Math.max(...xs)-x+800} ${Math.max(...ys)-y+800}">${s}</svg>`}
+const v=document.getElementById('v');
+if(!racks.length)v.innerHTML='<p>No hay estanterías en el plano.</p>';else{
+ const obra={existente:'Ya montada',sustituir:'Sustituir',nueva:'Obra nueva'};
+ let h='<section class="p"><h2>Planta general</h2>'+planta()+'</section><section class="p"><h2>Características</h2>'+table(['Ref.','Intervención','Fabricante / modelo','Material','Módulos','Larguero','Fondo','Altura','Cotas (mm)','Huecos'],racks.map(o=>{const c=String(o.cotas||'').split(/[^0-9]+/).filter(Boolean),lv=c.length?c.length+1:o.levels;
+  return [o.codigo||o.name,obra[o.obra]||obra.nueva,[o.fabricante,o.modelo].filter(Boolean).join(' '),o.material==='usado'?'Segunda mano':'Nuevo',o.bays,o.bayW,o.depth,o.montante||'Según niveles',c.join(' · ')||'Cada '+(o.levelH||1500),o.kind==='selective'||!o.kind?o.bays*(o.perBay||0)*lv*(o.rows===2?2:1):'—']}))+'</section>';
+ const {parts,skipped}=window.calcPiezas(p.objects);
+ h+='<section class="p"><h2>Despiece (material a suministrar)</h2>'+table(['Pieza','Medida (mm)','Fabricante','Modelo','Material','Cantidad'],[...parts].map(([k,q])=>[...k.split(';'),q]))+(skipped?`<p>Estanterías de otro tipo no contadas: ${skipped}.</p>`:'')+'<p>Despiece orientativo, sin anclajes ni accesorios. El informe no constituye cálculo ni validación estructural.</p></section>';
+ const seen=new Map();for(const o of racks){const k=JSON.stringify([o.bays,o.bayW,o.depth,o.montante,o.cotas,o.levels,o.levelH,o.perBay]);(seen.get(k)||seen.set(k,[]).get(k)).push(o)}
+ for(const g of seen.values())h+='<section class="p"><h2>Detalle: '+esc(g.map(o=>o.codigo||o.name).join(', '))+'</h2>'+laminaSVG(g[0],p.name||'')+'</section>';
+ v.innerHTML=h}
+</script>

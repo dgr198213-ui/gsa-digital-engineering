@@ -58,3 +58,6 @@
     } catch (e) { alert('No se pudo importar: ' + e.message); }
   });
 })();
+
+// Al volver con «atrás», recargar para no pisar datos añadidos en otra página.
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });

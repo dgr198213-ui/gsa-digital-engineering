@@ -1,10 +1,10 @@
 /* Lista de piezas orientativa. Solo paletización convencional. */
 (() => {
-  document.getElementById('btnPiezas').addEventListener('click', () => {
+  window.calcPiezas = (objects) => {
     const parts = new Map(); let skipped = 0;
     const clean = (t) => String(t || '').replace(/[;\r\n]/g, ' ').replace(/^[=+\-@\t]+/, '').trim();
     const add = (o, name, measure, qty) => { const k = [name, measure, clean(o.fabricante) || 'Sin indicar', clean(o.modelo) || '-', o.material === 'usado' ? 'Segunda mano' : 'Nuevo'].join(';'); parts.set(k, (parts.get(k) || 0) + qty); };
-    for (const o of window.getProject().objects) {
+    for (const o of objects) {
       if (o.type !== 'rack' || o.obra === 'existente') continue;
       if (o.kind !== 'selective') { skipped++; continue; }
       const cotas = String(o.cotas || '').split(/[^0-9]+/).map(Number).filter(n => n > 0);
@@ -15,6 +15,11 @@
       add(o, 'Placa base', '-', frames * 2);
       if (beamLevels > 0) add(o, 'Larguero', String(o.bayW), o.bays * beamLevels * 2 * rows);
     }
+    return { parts, skipped };
+  };
+  const btn = document.getElementById('btnPiezas');
+  if (btn) btn.addEventListener('click', () => {
+    const { parts, skipped } = window.calcPiezas(window.getProject().objects);
     if (!parts.size) return alert('No hay estanterías de paletización convencional en el plano.');
     const csv = ['Pieza;Medida (mm);Fabricante;Modelo;Material;Cantidad', ...[...parts].map(([k, q]) => k + ';' + q),
       'AVISO: lista orientativa sin validación estructural. No incluye anclajes ni accesorios.',

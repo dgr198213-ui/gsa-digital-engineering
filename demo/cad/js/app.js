@@ -1338,6 +1338,10 @@
     } catch (_) { loaded = null; }
     state.project = loaded || demoProject();
     window.getProject = () => state.project;
+    for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => {
+      try { localStorage.setItem(AUTOSAVE_KEY, W.serialize(state.project)); location.href = b.dataset.go; }
+      catch (_) { alert('El navegador no permite guardar el plano.'); }
+    });
     document.getElementById('btnAlzado').addEventListener('click', () => {
       try { localStorage.setItem(AUTOSAVE_KEY, W.serialize(state.project)); location.href = 'alzado.html'; }
       catch (_) { alert('El navegador no permite guardar el plano para el alzado.'); }
