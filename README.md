@@ -8,6 +8,13 @@ Plataforma modular para diseño geométrico CAD, ingeniería, gestión documenta
 
 La aplicación web integra selectivamente el editor de Rack Engineering Studio en `web/`, conservando el repositorio de origen.
 
+## Consolidación CAD
+
+La integración de los repositorios CAD y de ingeniería se gestiona mediante una estrategia incremental y trazable. Consulta [el plan de consolidación](docs/integration/CONSOLIDATED_CAD_INTEGRATION.md) para ver el inventario de fuentes, la arquitectura objetivo, los criterios de aceptación y los límites de validación.
+
+## Arquitectura
+Monolito modular con API FastAPI, PostgreSQL/PostGIS, almacenamiento local y trabajadores para procesos CAD/documentales. Ver [arquitectura](docs/architecture.md), [modelo de datos](docs/data-model.md), [seguridad y operación](docs/security-operations.md) y [roadmap](docs/roadmap.md).
+
 - **Editor 2D:** lienzo CAD, cuadrícula, capas, selección, movimiento, snapping, cotas lineales y angulares, cadenas de cotas, medición y herramientas de distribución.
 - **Vistas:** planta, alzado frontal y perfil lateral.
 - **Tipologías paramétricas:** convencional, cantiléver, Drive-In, Push-Back, Pallet Live y entreplanta.
