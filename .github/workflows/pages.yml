@@ -1,9 +1,9 @@
-name: Deploy CAD workspace and preserved demo to GitHub Pages
+name: Deploy GSA CAD to GitHub Pages
 
 on:
   push:
     branches: [main]
-    paths: ["web/**", "demo/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "app/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -38,9 +38,12 @@ jobs:
       - name: Assemble site (editor at root, React workspace at /pro)
         run: |
           mkdir -p site/pro
-          cp -R demo/cad/. site/
+          cp -R app/. site/
           cp -R web/dist/. site/pro/
-          cp -R demo site/demo
+          mkdir -p site/demo/cad
+          for f in site/demo/index.html site/demo/cad/index.html; do
+            echo '<meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/gsa-digital-engineering/"><a href="/gsa-digital-engineering/">GSA CAD</a>' > "$f"
+          done
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

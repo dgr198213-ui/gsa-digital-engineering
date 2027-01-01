@@ -1336,7 +1336,7 @@
       const s = localStorage.getItem(AUTOSAVE_KEY);
       if (s) loaded = W.sanitizeProject(JSON.parse(s));
     } catch (_) { loaded = null; }
-    state.project = loaded || demoProject();
+    state.project = loaded || { name: 'Proyecto nuevo', units: 'metric', objects: [] };
     window.getProject = () => state.project;
     for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => {
       try { localStorage.setItem(AUTOSAVE_KEY, W.serialize(state.project)); location.href = b.dataset.go; }
