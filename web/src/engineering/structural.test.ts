@@ -33,7 +33,7 @@ describe('structural engine', () => {
     
     const frameBaseNodes = model.nodes.filter(n => n.id.includes('base'))
     const frameTopNodes = model.nodes.filter(n => n.id.includes('top'))
-    const beamNodes = model.nodes.filter(n => n.id.includes('beam'))
+    const beamNodes = model.nodes.filter(n => n.id.includes(':level:'))
     
     expect(frameBaseNodes.length).toBeGreaterThan(0)
     expect(frameTopNodes.length).toBeGreaterThan(0)

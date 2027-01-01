@@ -87,11 +87,11 @@ describe('Rating plate EN 15635', () => {
       levels: 3, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000,
       uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: true,
     }, 'test-rack')
-    const plate = generateRatingPlateEN15635(system)
+    const plate = generateRatingPlateEN15635(system, { maxLoadPerPalletKg: 750 })
     expect(plate.maxLoadPerPalletKg).toBe(750)
     expect(plate.maxLoadPerLevelKg).toBe(1500) // 2 × 750
     expect(plate.maxLoadPerBayKg).toBe(4500) // 1500 × 3
-    expect(plate.safetyWarnings.length).toBe(5)
+    expect(plate.safetyWarnings.length).toBe(6)
     expect(plate.safetyWarnings).toContain('PROHIBIDO trepar por la estructura')
   })
 
@@ -101,7 +101,7 @@ describe('Rating plate EN 15635', () => {
       levels: 3, palletsPerLevel: 2, palletWidthMm: 1200, palletDepthMm: 1000,
       uprightWidthMm: 90, bracePanels: 4, includeAnchors: true, includeProtectors: true,
     }, 'test-rack')
-    const plate = generateRatingPlateEN15635(system)
+    const plate = generateRatingPlateEN15635(system, { maxLoadPerPalletKg: 750 })
     const content = generateRatingPlateContentEN15635(plate)
     expect(content).toContain('PLACA DE CARACTERISTICAS')
     expect(content).toContain('750 kg')

@@ -147,8 +147,22 @@ export function assessDamageEN15635(
 /**
  * Generates rating plate per EN 15635 Annex B with NTP 852 warnings.
  */
-export function generateRatingPlateEN15635(system: RackSystem): RatingPlate {
-  const palletWeightKg = 750 // Typical per compendium
+export type RatingPlateInput = {
+  /** Carga máxima admisible verificada por palet (kg), aportada por el fabricante/proyecto. */
+  maxLoadPerPalletKg: number
+}
+
+/**
+ * Genera la placa de características. Las cargas admisibles DEBEN aportarse
+ * como dato verificado: nunca se inventan a partir de un peso típico
+ * (auditoría 2027-01-01: antes se fijaba 750 kg por palet y se presentaba
+ * como carga máxima admisible sin cálculo ni capacidad real).
+ */
+export function generateRatingPlateEN15635(system: RackSystem, input: RatingPlateInput): RatingPlate {
+  const palletWeightKg = input.maxLoadPerPalletKg
+  if (!Number.isFinite(palletWeightKg) || palletWeightKg <= 0) {
+    throw new Error('La placa de características requiere una carga máxima admisible por palet verificada (> 0 kg).')
+  }
   const maxLoadPerLevelKg = system.palletsPerLevel * palletWeightKg
   const maxLoadPerBayKg = maxLoadPerLevelKg * system.levels
   const levelsHeight = system.heightMm / (system.levels + 1)
@@ -168,6 +182,7 @@ export function generateRatingPlateEN15635(system: RackSystem): RatingPlate {
     standardReference: 'UNE-EN 15635:2010 / NTP 852',
     issueDate: new Date().toISOString().split('T')[0],
     safetyWarnings: [
+      'Cargas máximas admisibles según datos verificados del fabricante/proyecto',
       'No modificar la estructura sin aprobación del proveedor',
       'PROHIBIDO trepar por la estructura',
       'Informar de cualquier daño al PRSES',

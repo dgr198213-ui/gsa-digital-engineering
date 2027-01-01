@@ -5,7 +5,7 @@
 - [x] Configuración local de PostGIS mediante Compose.
 - [x] Endpoint de salud y prueba.
 - [x] Documentación conceptual inicial.
-- [ ] CI, formato/lint y pruebas en GitHub Actions.
+- [ ] CI operativa en GitHub Actions (pytest, Ruff, typecheck, vitest y build); pendiente: cobertura y auditoría continua de dependencias.
 - [ ] Decisión de alojamiento y política de acceso del repositorio.
 
 ## Hito 1 — Fundaciones
@@ -25,7 +25,7 @@
 ## Hito 3 — CAD y documentos
 - [ ] Importación DXF con conservación del original.
 - [ ] Normalización y validación geométrica.
-- [ ] Exportación DXF.
+- [x] Exportación DXF (backend `POST /cad/dxf/export`, inicial).
 - [ ] Trabajos asíncronos y artefactos.
 - [ ] Evaluación de opciones de escritura DWG por adaptador.
 

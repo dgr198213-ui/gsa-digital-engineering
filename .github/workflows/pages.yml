@@ -27,7 +27,9 @@ jobs:
         with:
           node-version: 22
       - name: Install web dependencies
-        run: npm --prefix web install --no-audit --no-fund
+        run: npm --prefix web ci --no-audit --no-fund
+      - name: Audit production dependencies
+        run: npm --prefix web audit --omit=dev --audit-level=high
       - name: Verify web workspace
         run: |
           npm --prefix web run typecheck

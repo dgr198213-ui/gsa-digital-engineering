@@ -103,13 +103,16 @@ export function buildStructuralModelFromRack(
     }
   }
 
-  // Create beam elements at each level
+  // Create beam elements at each level, sharing nodes with the columns so
+  // the model is a connected portal frame (auditoría 2027-01-01: antes las
+  // vigas tenían nodos propios desconectados y el plano trasero usaba
+  // y=post/2 mientras los montantes traseros están en y=0).
   for (let bay = 0; bay < system.bayCount; bay++) {
     for (let level = 0; level < system.levels; level++) {
       const z = (level + 1) * system.heightMm / (system.levels + 1)
-      // Front beam
-      const leftFront = addNode(`beam:${bay + 1}:${level + 1}:left:front`, { x: bay * system.bayWidthMm, y: system.depthMm - post / 2, z })
-      const rightFront = addNode(`beam:${bay + 1}:${level + 1}:right:front`, { x: (bay + 1) * system.bayWidthMm, y: system.depthMm - post / 2, z })
+      // Front beam: endpoints are nodes on the front columns at this level.
+      const leftFront = addNode(`frame:${bay + 1}:level:${level + 1}:front`, { x: bay * system.bayWidthMm, y: system.depthMm - post / 2, z })
+      const rightFront = addNode(`frame:${bay + 2}:level:${level + 1}:front`, { x: (bay + 1) * system.bayWidthMm, y: system.depthMm - post / 2, z })
       elements.push({
         id: `element:beam:${bay + 1}:${level + 1}:front`,
         kind: 'beam',
@@ -119,9 +122,9 @@ export function buildStructuralModelFromRack(
         sectionId: GENERIC_SECTION.id,
         sourceEntityIds: [system.id],
       })
-      // Rear beam
-      const leftRear = addNode(`beam:${bay + 1}:${level + 1}:left:rear`, { x: bay * system.bayWidthMm, y: post / 2, z })
-      const rightRear = addNode(`beam:${bay + 1}:${level + 1}:right:rear`, { x: (bay + 1) * system.bayWidthMm, y: post / 2, z })
+      // Rear beam: same convention as rear columns (y=0 plane).
+      const leftRear = addNode(`frame:${bay + 1}:level:${level + 1}:rear`, { x: bay * system.bayWidthMm, y: 0, z })
+      const rightRear = addNode(`frame:${bay + 2}:level:${level + 1}:rear`, { x: (bay + 1) * system.bayWidthMm, y: 0, z })
       elements.push({
         id: `element:beam:${bay + 1}:${level + 1}:rear`,
         kind: 'beam',
